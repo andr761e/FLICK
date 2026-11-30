@@ -1015,7 +1015,7 @@ void AFlickGameMode::BeginPlay()
 	int32 CapturePuckSkin = INDEX_NONE;
 	if (FParse::Param(FCommandLine::Get(), TEXT("FlickCaptureFrame"))
 		&& FParse::Value(FCommandLine::Get(), TEXT("FlickCapturePuckSkin="), CapturePuckSkin)
-		&& CapturePuckSkin >= 0 && CapturePuckSkin <= FlickCosmeticCatalog::RetroArcadeSkin)
+		&& CapturePuckSkin >= 0 && CapturePuckSkin <= FlickCosmeticCatalog::MidnightOpsSkin)
 	{
 		const auto ApplyCaptureSkin = [this, CapturePuckSkin]()
 		{
@@ -1077,7 +1077,7 @@ void AFlickGameMode::BeginPlay()
 			if (!Striker || !CameraPawn) return;
 			int32 Skin = 0;
 			FParse::Value(FCommandLine::Get(), TEXT("FlickBobStrikerSkin="), Skin);
-			Striker->SetPuckSkin(FMath::Clamp(Skin, 0, FlickCosmeticCatalog::RetroArcadeSkin));
+			Striker->SetPuckSkin(FMath::Clamp(Skin, 0, FlickCosmeticCatalog::MidnightOpsSkin));
 			const FVector Center = Striker->GetActorLocation();
 			const FVector Position = Center + FVector(0, -115, 100);
 			CameraPawn->SetFreeCameraEnabled(true);

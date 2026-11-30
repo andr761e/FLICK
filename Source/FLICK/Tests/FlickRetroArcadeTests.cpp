@@ -32,7 +32,7 @@ bool FFlickRetroArcadeTest::RunTest(const FString& Parameters)
         const auto& Rules=FlickPieceArchetypeRules::Get(Archetype);
         const float Radius=45.f*Rules.RadiusMultiplier, Thickness=20.f*Rules.ThicknessMultiplier;
         TestEqual(TEXT("Every class appends Retro Arcade at the stable index"),GetItems(PuckCategoryStart+Type)[RetroArcadeSkin],FString(TEXT("RETRO ARCADE")));
-        TestEqual(TEXT("Original six finishes remain available"),GetItems(PuckCategoryStart+Type).Num(),7);
+        TestEqual(TEXT("Midnight Ops follows Retro Arcade"),GetItems(PuckCategoryStart+Type)[MidnightOpsSkin],FString(TEXT("MIDNIGHT OPS")));
         AFlickPiece* Piece=World->SpawnActor<AFlickPiece>();
         Piece->InitializePiece(EFlickTeam::Player1,Type+1,Radius,Thickness,Archetype);
         Piece->EnableTestArenaVisuals();
@@ -92,7 +92,7 @@ bool FFlickRetroArcadeTest::RunTest(const FString& Parameters)
     auto* Player=World->SpawnActor<AFlickPlayerState>();
     TArray<int32> Loadout;Loadout.Init(RetroArcadeSkin,FlickPieceArchetypeRules::ArchetypeCount);
     TestTrue(TEXT("Network loadout accepts Retro Arcade for all nine types"),Player->SetPuckSkins(Loadout));
-    Loadout[8]=RetroArcadeSkin+1;
+    Loadout[8]=MidnightOpsSkin+1;
     TestFalse(TEXT("Network loadout still rejects invalid skin indices"),Player->SetPuckSkins(Loadout));
     World->DestroyWorld(false);GEngine->DestroyWorldContext(World);
     return true;

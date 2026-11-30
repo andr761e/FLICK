@@ -1368,7 +1368,10 @@ void AFlickPiece::EnableTestArenaVisuals()
 	const int32 Index = static_cast<int32>(Archetype);
 	if (Index < 0 || Index >= UE_ARRAY_COUNT(Names)) return;
 	const bool bRetroArcade = FlickCosmeticCatalog::IsRetroArcade(Archetype, PuckSkin);
-	const FString HighDetailPath = bRetroArcade
+	const bool bMidnightOps = PuckSkin == FlickCosmeticCatalog::MidnightOpsSkin;
+	const FString HighDetailPath = bMidnightOps
+		? FString::Printf(TEXT("/Game/Cosmetics/Pucks/MidnightOps/SM_Puck_%s_MidnightOps.SM_Puck_%s_MidnightOps"), Names[Index], Names[Index])
+		: bRetroArcade
 		? FString::Printf(TEXT("/Game/Cosmetics/Pucks/RetroArcade/SM_Puck_%s_RetroArcade.SM_Puck_%s_RetroArcade"), Names[Index], Names[Index])
 		: (bBobStriker || Archetype == EFlickPieceArchetype::Standard)
 		? TEXT("/Game/TestArena/Pucks/PrototypeStandard/SM_Puck_Standard_Blue_Prototype.SM_Puck_Standard_Blue_Prototype")
@@ -1397,11 +1400,11 @@ void AFlickPiece::EnableTestArenaVisuals()
 	{
 		// Retro Arcade is an authored multi-colour assembly. Its ten material roles must
 		// not be recoloured by the six shared palettes or the team LED override.
-		if (bRetroArcade)
+		if (bRetroArcade || bMidnightOps)
 		{
 			// Preserve the arcade LEDs and housing; only the playing face becomes
 			// BOB's pearl target, so the striker cannot be mistaken for a scoring puck.
-			if (bBobStriker && StrikerFace && Mesh->GetStaticMaterials()[Slot].MaterialSlotName.ToString().Contains(TEXT("RetroArcade_Face")))
+			if (bBobStriker && StrikerFace && Mesh->GetStaticMaterials()[Slot].MaterialSlotName.ToString().EndsWith(TEXT("_Face")))
 			{
 				WorkshopMesh->SetMaterial(Slot, StrikerFace);
 				if (UMaterialInstanceDynamic* Face = WorkshopMesh->CreateDynamicMaterialInstance(Slot))

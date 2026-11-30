@@ -31,9 +31,9 @@ param(
     [hashtable]$LightingValues = @{},
     [ValidateRange(0, 3)]
     [int]$Quality = 3,
-    [ValidateRange(0, 6)]
+    [ValidateRange(0, 7)]
     [int]$PuckSkin = 0,
-    [ValidateRange(-1, 6)]
+    [ValidateRange(-1, 7)]
     [int]$MatchPuckSkin = -1,
     # Capture-only exposure study; does not alter a saved preference.
     [Nullable[float]]$ExposureBias = $null,

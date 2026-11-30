@@ -70,7 +70,7 @@ bool FFlickStarterSkinTest::RunTest(const FString& Parameters)
 	const FString Key = FlickCosmeticCatalog::GetConfigKey(FlickCosmeticCatalog::PuckCategoryStart);
 	int32 Previous = 0;
 	const bool HadPrevious = GConfig->GetInt(TEXT("FLICK.ProfileCosmetics"), *Key, Previous, GGameUserSettingsIni);
-	for (int32 Retired = FlickCosmeticCatalog::RetroArcadeSkin + 1; Retired <= 9; ++Retired)
+	for (int32 Retired = FlickCosmeticCatalog::MidnightOpsSkin + 1; Retired <= 9; ++Retired)
 	{
 		GConfig->SetInt(TEXT("FLICK.ProfileCosmetics"), *Key, Retired, GGameUserSettingsIni);
 		TestEqual(TEXT("Saved retired skins fall back to Classic Blue"), FlickCosmeticCatalog::LoadPuckSkins()[0], 0);
@@ -210,7 +210,7 @@ bool FFlickStarterSkinTest::RunTest(const FString& Parameters)
 	}
 	Skins.Init(1, FlickPieceArchetypeRules::ArchetypeCount);
 	State->SetPuckSkins(Skins);
-	for (int32 Retired = FlickCosmeticCatalog::RetroArcadeSkin + 1; Retired <= 9; ++Retired)
+	for (int32 Retired = FlickCosmeticCatalog::MidnightOpsSkin + 1; Retired <= 9; ++Retired)
 	{
 		Skins[0] = Retired;
 		TestFalse(TEXT("Server rejects retired Standard skins"), State->SetPuckSkins(Skins));
