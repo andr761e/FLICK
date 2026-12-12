@@ -158,10 +158,16 @@ float broad=f.noise(P.xy*.018);
 float2 warp=float2(f.noise(P.xy*.008),f.noise(P.xy*.008+19.))*5.;
 float scuff=f.noise(float2(P.x*.11+P.y*.035,P.y*.045)+warp);
 float wear=smoothstep(.32,.72,scuff)*smoothstep(.23,.65,broad);
-float brushCoord=(P.y+P.x*.13)*3.8;
+// Drawn steel has longer, shorter-scale streaks than the surrounding stone.
+float machining=dot(P.xy,float2(.28,.96));
+float brushCoord=machining*3.8;
 // Fade sub-pixel brushing instead of producing glitter/flickering at distance.
 float brush=sin(brushCoord)*exp2(-3.*abs(fwidth(brushCoord)));
-float variation=(broad-.5)*.018+(scuff-.5)*.018+brush*.004+Deck*(wear-.3)*.035;
+float2 grainUV=float2(dot(P.xy,float2(.96,-.28))*.055,machining*.48);
+float grainFootprint=max(length(ddx(grainUV)),length(ddy(grainUV)));
+float drawnGrain=(f.noise(grainUV)-.5)*exp2(-2.*grainFootprint*grainFootprint);
+float variation=(broad-.5)*.018+(scuff-.5)*.018+brush*.004
+    +Deck*((wear-.3)*.028+drawnGrain*.075);
 // Sparse anti-aliased hairline scratches; localized, not a tiled cloudy finish.
 float2 cell=floor(P.xy/70.);
 float2 local=(frac(P.xy/70.)-float2(.25+.5*f.hash(cell),.25+.5*f.hash(cell+13.)))*70.;
@@ -171,10 +177,10 @@ float across=abs(dot(local,float2(-tangent.y,tangent.x)));
 float along=abs(dot(local,tangent));
 float scratch=saturate((.04-across)/max(fwidth(across),.04)+.5)
  *(1.-smoothstep(4.,12.,along))*step(.78,f.hash(cell+41.));
-float3 color=Base.rgb*(1.+Detail*((broad-.5)*.035+Deck*(wear-.3)*.05+scratch*.05));
+float3 color=Base.rgb*(1.+Detail*((broad-.5)*.035+Deck*((wear-.3)*.035+drawnGrain*.09)+scratch*.05));
 float roughness=clamp(Roughness+Detail*(variation+scratch*.025),.12,.85);
 // Fine satin wear varies reflection width, not painted albedo. Opt-in deck only.
-roughness=clamp(roughness+Deck*Relief*(f.noise(P.xy*.24)-.5)*.28,.12,.85);
+roughness=clamp(roughness+Deck*Relief*drawnGrain*.18,.12,.85);
 // Existing flat collar faces receive a polished crown and dark lens gaskets.
 // This is material shading only: neither vertices nor the collision surface move.
 float scale=max(Radius/650.,.1), r=length(P.xy);
@@ -253,13 +259,13 @@ float height=f.noise(p*.10)*.012
 // A few-centimetre-scale finish breaks up the broad reflected fixtures.
 // Screen-footprint filtering suppresses detail before it can become sparkle.
 // This height exists ONLY in shading derivatives: no WPO or physics displacement.
-float footprint=max(length(ddx(p)),length(ddy(p)));
 // Rotate and warp the machining coordinates: an axis-aligned value-noise
 // gradient otherwise reads as tiny rectangular tiles under a long light strip.
 float2 machining=float2(dot(p,float2(.8,.6)),dot(p,float2(-.6,.8)));
 machining+=float2(f.noise(p*.037),f.noise(p*.037+31.))*18.;
-height+=Deck*Relief*.6*(f.noise(machining*.24)*exp2(-pow(footprint*.40,2.))
- +f.noise(machining*.62)*.10*exp2(-pow(footprint*.80,2.)));
+float2 drawnUV=machining*float2(.072,.40);
+float drawnFootprint=max(length(ddx(drawnUV)),length(ddy(drawnUV)));
+height+=Deck*Relief*.31*f.noise(drawnUV)*exp2(-2.*drawnFootprint*drawnFootprint);
 float3 n=normalize(N), dx=ddx(P), dy=ddy(P);
 float3 a=cross(dy,n), b=cross(n,dx);
 float det=dot(dx,a);

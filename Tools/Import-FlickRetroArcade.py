@@ -2,6 +2,7 @@
 Run with Unreal's PythonScript commandlet after build_neon.py.
 """
 import json
+import runpy
 from pathlib import Path
 import unreal as u
 root=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
@@ -18,7 +19,6 @@ def param(name,value):
     n=edit.create_material_expression(parent,t);n.set_editor_property('parameter_name',name);n.set_editor_property('default_value',value);return n
 def prop(node,target):assert edit.connect_material_property(node,'',target)
 base=param('BaseColor',u.LinearColor(.02,.03,.04,1))
-prop(base,u.MaterialProperty.MP_BASE_COLOR)
 prop(param('Metallic',.85),u.MaterialProperty.MP_METALLIC)
 prop(param('Roughness',.27),u.MaterialProperty.MP_ROUGHNESS)
 prop(param('Specular',.35),u.MaterialProperty.MP_SPECULAR)
@@ -38,6 +38,15 @@ for key in ['XY','Z']:
 position.set_editor_property('inputs',pi)
 assert edit.connect_material_expressions(uv_xy,'',position,'XY')
 assert edit.connect_material_expressions(uv_z,'',position,'Z')
+optics = runpy.run_path(str(root/'Tools/PuckOptics.py'))
+matrix = param('MatrixPanel',0.)
+ops = param('OpsFinish',0.)
+panel_base = optics['optical_node'](parent, """
+float r = length(P.xy);
+float display = Matrix * step(6.,P.z) * step(30.,r) * step(r,37.5);
+return lerp(Base.rgb,float3(.004,.012,.021),display);
+""", P=position, Base=base, Matrix=matrix)
+prop(optics['brushed_ring'](parent,position,panel_base,param('TurnedCrown',0.)),u.MaterialProperty.MP_BASE_COLOR)
 lens=edit.create_material_expression(parent,u.MaterialExpressionCustom)
 lens.set_editor_property('output_type',u.CustomMaterialOutputType.CMOT_FLOAT1)
 lens.set_editor_property('code', 'float r=length(P.xy); float t=.5; if(P.z>6.) { if(r<15.) t=abs(r-10.075)/1.825; else if(r<28.) t=abs(r-26.35)/.72; else if(r>38.) t=abs(r-41.55)/2.05; } else if(P.z<-5.) t=abs(P.z+6.35)/.75; else t=abs(P.z+.75)/.8; return lerp(1.,.18+1.60*exp(-t*t*3.),Lens);')
@@ -90,7 +99,52 @@ for node,slot in [(edit.create_material_expression(parent,u.MaterialExpressionRe
 reflected=edit.create_material_expression(parent,u.MaterialExpressionAdd)
 assert edit.connect_material_expressions(addition,'',reflected,'A')
 assert edit.connect_material_expressions(cards,'',reflected,'B')
-prop(reflected,u.MaterialProperty.MP_EMISSIVE_COLOR)
+# Keep the glass on the outer segments. Within the twelve inner bays the
+# cyan and magenta windows become six independently resolved LED tracks.
+display = optics['optical_node'](parent, r"""
+float r = length(P.xy);
+float top = step(6.,P.z);
+float lens = top * step(39.,r) * step(r,44.);
+float t = (r-41.55)/1.95;
+float hot = exp(-t*t*5.)*lens;
+// Ops roles are uniform per draw. Skip the arcade pixel grid for steel,
+// stencil ink and the tactical faceplate.
+if (Ops > 0.) {
+    if (Ops == 1.) {
+        float3 tactical = Lit.rgb*lerp(1.,.23+.82*hot,lens);
+        return tactical + hot*float3(2.,.57,.065);
+    }
+    if (Ops == 2.) {
+        float2 weave = float2(P.x+P.y,P.x-P.y)*5.;
+        float filter = 1.-smoothstep(.65,2.7,max(fwidth(weave.x),fwidth(weave.y)));
+        float thread = .5+.5*sin(weave.x)*sin(weave.y);
+        float bounce = .23*exp(-abs(r-26.35)*.87) + .08*exp(-abs(r-11.)*.62)*(1.-Center);
+        return Lit.rgb + float3(1.,.047,.004)*bounce + .014*thread*filter;
+    }
+    if (Ops == 3.) {
+        // A hollow warning triangle centered on each of the two service plates.
+        float z = P.z+.72;
+        float edge = max(abs(P.x)*.866+.5*z,-z);
+        float aa = max(fwidth(edge)*.55,.04);
+        float ink = (1.-smoothstep(.13-aa,.13+aa,abs(edge-.88)))*step(43.,r);
+        return Lit.rgb + ink*float3(1.05,.11,.004);
+    }
+    return Lit.rgb + (Ops == 4. ? float3(.19,.064,.008) : float3(.085,.085,.081));
+}
+if (Matrix == 0.) return Lit.rgb;
+float panel = Matrix * top * step(30.,r) * step(r,37.5);
+float2 cell = float2(atan2(P.y,P.x+.00001)*30.55775,(r-30.3)*.88235);
+float2 width = float2((length(ddx(P.xy))+length(ddy(P.xy)))*.46, fwidth(cell.y));
+float2 aa = clamp(width*.45,.025,.23);
+float2 fill = float2(.38,.245);
+float2 stripe = 1.-smoothstep(fill-aa,fill+aa,abs(frac(cell)-.5));
+// Converge to the area average instead of sparkling at match distance.
+stripe = lerp(stripe,2.*fill,smoothstep(.35,1.,width));
+float3 pixels = Tint.rgb * (.055 + 1.65*stripe.x*stripe.y);
+float3 arcade = Lit.rgb + hot*Matrix*float3(.75,.85,1.);
+return lerp(arcade,pixels,panel);
+""", P=position, Matrix=matrix, Ops=ops, Lit=reflected, Tint=tint, Center=center_mask)
+prop(display,u.MaterialProperty.MP_EMISSIVE_COLOR)
 # Derivative-filtered fine grain. The geometry's UVs are planar metres; the
 # normal stays flat as machining marks become subpixel at gameplay distance.
 uv=edit.create_material_expression(parent,u.MaterialExpressionTextureCoordinate)
@@ -110,6 +164,7 @@ materials={}
 for name,row in spec['materials'].items():
     mi=u.load_asset(dest+'/MI_'+name) or assets.create_asset('MI_'+name,dest,u.MaterialInstanceConstant,u.MaterialInstanceConstantFactoryNew())
     edit.set_material_instance_parent(mi,parent)
+    edit.set_material_instance_scalar_parameter_value(mi,'MatrixPanel',float(name in ['RetroArcade_Cyan','RetroArcade_Magenta']))
     for key,value in [('BaseColor',row['base']),('LEDColor',row['emissive'])]:edit.set_material_instance_vector_parameter_value(mi,key,u.LinearColor(*[c*(.55 if name=='RetroArcade_ControlDeck' and key=='BaseColor' else 1.) for c in value],1))
     for key,value in [('Metallic',row['metallic']),('Roughness',row['roughness']),('Emission',row['power']*(.4 if name in ['RetroArcade_Cyan','RetroArcade_Magenta','RetroArcade_Yellow'] else .8)),('Specular',.08 if row['power'] else .14 if name=='RetroArcade_Face' else .35),('Grain',.045 if row['grain'] else 0.),('LensProfile',1. if name in ['RetroArcade_Cyan','RetroArcade_Magenta','RetroArcade_Yellow'] else 0.),('FaceBleed',1. if name=='RetroArcade_Face' else 0.),('DeckBleed',1. if name=='RetroArcade_ControlDeck' else 0.)]:
         edit.set_material_instance_scalar_parameter_value(mi,key,value)

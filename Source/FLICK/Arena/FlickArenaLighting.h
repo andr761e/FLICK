@@ -42,9 +42,9 @@ namespace FlickArenaLighting
 		// Larger virtual studio keeps near/far board positions in similar light.
 		float PuckGameplayCoverageScale = 4.f;
 		// Reflection-aligned key needs less energy than the off-axis locker key.
-		float PuckGameplayKeySpecularScale = .048f;
+		float PuckGameplayKeySpecularScale = .068f;
 		// Smaller BOB coins need a clearer silver highlight at rack-view size.
-		float BobPuckKeySpecularScale = .085f;
+		float BobPuckKeySpecularScale = .105f;
 		FVector PuckKeyOffset = FVector(-450.f, 900.f, 1050.f);
 		FVector PuckFillOffset = FVector(600.f, -350.f, 1150.f);
 		FVector DeckKeyOffset = FVector(-520.f, 1100.f, 1150.f);
@@ -55,12 +55,12 @@ namespace FlickArenaLighting
 		float OneVsOneMenuSoftboxMultiplier = 250.0f;
 		float OneVsOneGameplaySoftboxMultiplier = 250.0f;
 		// Long strip sources reflect as stadium fixtures, not a white ceiling sheet.
-		float SwitchyardKeySourceWidth = 600.0f;
-		float SwitchyardKeySourceHeight = 360.0f;
-		float SwitchyardRimSourceWidth = 600.0f;
-		float SwitchyardRimSourceHeight = 150.0f;
-		FLinearColor SwitchyardKeyColor = FLinearColor(.10f, .62f, 1.f);
-		FLinearColor SwitchyardWarmColor = FLinearColor(1.f, .48f, .17f);
+		float SwitchyardKeySourceWidth = 540.0f;
+		float SwitchyardKeySourceHeight = 245.0f;
+		float SwitchyardRimSourceWidth = 530.0f;
+		float SwitchyardRimSourceHeight = 125.0f;
+		FLinearColor SwitchyardKeyColor = FLinearColor(.10f, .49f, .85f);
+		FLinearColor SwitchyardWarmColor = FLinearColor(1.f, .45f, .14f);
 		// Readability comes from broad neutral coverage, not hotter reflections.
 		float OneVsOneSkyLightMultiplier = .75f;
 		float OneVsOneFillLightIntensity = 195000.0f;
@@ -77,8 +77,8 @@ namespace FlickArenaLighting
 		float BobKeyLightLumens = 650.f;
 		float BobRimLightLumens = 250.f;
 		float BobFillLightLumens = 650.f;
-		float BobWarmRailLightLumens = 120.f;
-		float BobCoolRailLightLumens = 80.f;
+		float BobWarmRailLightLumens = 190.f;
+		float BobCoolRailLightLumens = 125.f;
 		float BobSkyIntensity = .28f;
 		float BobDirectionalIntensity = .75f;
 		float FrontendArenaDirectionalLightMultiplier = 1.22f;

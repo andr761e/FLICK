@@ -13,6 +13,9 @@ library.make_directory(destination)
 parent = u.load_asset("/Game/Cosmetics/Pucks/RetroArcade/M_RetroArcadeSurface")
 assert parent
 materials = {}
+# Optical treatments on the shared Retro Arcade parent. Unlisted slots
+# retain their ordinary lit metal or existing emissive inlay.
+finish = {"Cyan":1, "Yellow":1, "Face":2, "Housing":3, "MagentaPixels":4, "Stencil":5}
 for role, (rgb, metal, rough, emission) in json.loads((source/"surfaces.json").read_text()).items():
     slot = "MidnightOps_" + role
     name = "MI_" + slot
@@ -20,7 +23,9 @@ for role, (rgb, metal, rough, emission) in json.loads((source/"surfaces.json").r
     edit.set_material_instance_parent(mi,parent)
     edit.set_material_instance_vector_parameter_value(mi,"BaseColor",u.LinearColor(*rgb,1))
     edit.set_material_instance_vector_parameter_value(mi,"LEDColor",u.LinearColor(1,.035,.002,1))
-    for key,value in {"Metallic":metal,"Roughness":rough,"Emission":emission,"PuckEnvironmentResponse":.65,"Grain":.035 if metal>.3 else 0,"StudioReflection":{"ControlDeck":.13,"PolishedEdges":.48,"Housing":.08}.get(role,0)}.items():
+    for key,value in {"Metallic":metal,"Roughness":rough,"Emission":emission,"PuckEnvironmentResponse":.65,
+                      "OpsFinish":float(finish.get(role,0)), "TurnedCrown":float(role=="ControlDeck"),
+                      "Grain":.035 if metal>.3 else 0,"StudioReflection":{"ControlDeck":.02,"PolishedEdges":.48,"Housing":.12}.get(role,0)}.items():
         edit.set_material_instance_scalar_parameter_value(mi,key,value)
     library.save_loaded_asset(mi)
     materials[slot] = mi

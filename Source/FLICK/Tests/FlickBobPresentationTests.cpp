@@ -120,7 +120,7 @@ bool FFlickBobConceptPresentationTest::RunTest(const FString& Parameters)
 				Material->GetScalarParameterValue(FMaterialParameterInfo(TEXT("FinishType")), FinishType);
 				Material->GetScalarParameterValue(FMaterialParameterInfo(TEXT("Roughness")), Roughness);
 				TestEqual(TEXT("BOB board uses the upgraded ivory surface finish"), FinishType, 1.f);
-				TestEqual(TEXT("BOB board retains its polished material roughness"), Roughness, .26f);
+				TestEqual(TEXT("BOB board uses the polished maple lacquer roughness"), Roughness, .225f);
 			}
 			if (Material->GetFName() == TEXT("MI_09_Light_Composite"))
 			{

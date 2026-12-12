@@ -4,10 +4,12 @@ Run with Unreal's PythonScript commandlet. Reuses the already-cooked asset paths
 all nine classes and all six palette finishes inherit the same optical response.
 """
 import json
+import runpy
 from pathlib import Path
 import unreal as u
 
 root = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
+optics = runpy.run_path(str(root / 'Tools/PuckOptics.py'))
 settings = json.loads((root / 'AssetDevelopment/Pucks/finish.json').read_text())['roles']
 folder = '/Game/TestArena/Pucks/PrototypeStandard'
 material = u.load_asset(folder + '/M_BlueStandardSurface')
@@ -45,6 +47,8 @@ connect(scale, colour, 'B')
 # space. Derivative filtering removes subpixel machining marks at game distance.
 position = edit.create_material_expression(material, u.MaterialExpressionVertexInterpolator)
 connect(edit.create_material_expression(material, u.MaterialExpressionPreSkinnedPosition), position, 'VS')
+canonical = optics['optical_node'](material, 'return P * float3(45.,45.,10.) / max(Bounds,.01);',
+    P=position, Bounds=edit.create_material_expression(material, u.MaterialExpressionPreSkinnedLocalBounds))
 # Standard's supplied FBX assigns its center disc to Housing rather than Core.
 # Coat only that upper, recessed center in rest space. Do not dull the housing
 # sidewall, silver crown, or lower service plate, or change any mesh/section.
@@ -57,7 +61,7 @@ for name in ['P', 'Coat']:
     entry.set_editor_property('input_name', name)
     inputs.append(entry)
 coating.set_editor_property('inputs', inputs)
-connect(position, coating, 'P')
+connect(canonical, coating, 'P')
 connect(parameter('FinishFaceCoating', 0.), coating, 'Coat')
 
 
@@ -72,7 +76,8 @@ def coated(original, face):
 face_colour = edit.create_material_expression(material, u.MaterialExpressionMultiply)
 connect(colour, face_colour, 'A')
 connect(parameter('FaceCoatingColorScale', .5), face_colour, 'B')
-assert edit.connect_material_property(coated(colour, face_colour), '', u.MaterialProperty.MP_BASE_COLOR)
+steel = optics['brushed_ring'](material, canonical, coated(colour, face_colour), parameter('TurnedCrown', 0.))
+assert edit.connect_material_property(steel, '', u.MaterialProperty.MP_BASE_COLOR)
 for name, value, face, prop in [('Metallic', .82, settings['Core']['metallic'], u.MaterialProperty.MP_METALLIC),
                                ('Specular', .5, settings['Core']['specular'], u.MaterialProperty.MP_SPECULAR),
                                ('Anisotropy', .2, settings['Core']['anisotropy'], u.MaterialProperty.MP_ANISOTROPY)]:
@@ -94,10 +99,15 @@ float radialFootprint = max(fwidth(radius), .001);
 float phase = radius * 10.;
 float filter = 1. - smoothstep(.12, .55, radialFootprint * 10.);
 float grain = sin(phase) * filter;
+// A slower lathe pass stays visible as the fine rings fade at distance.
+float turningPhase = radius * 2.4;
+float turning = sin(turningPhase + .28*sin(radius*.68))
+    * (1.-smoothstep(.20, 1.65, radialFootprint*2.4));
+float top = smoothstep(2., 7., P.z);
 float broad = sin(P.x*.39 + sin(P.y*.28)) * sin(P.y*.47);
-float roughness = clamp(Rough + Detail*(grain*.014 + broad*.008), .12, .6);
+float roughness = clamp(Rough + Detail*(grain*.017 + turning*top*.022 + broad*.005), .15, .62);
 float2 radial = P.xy / max(radius, .01);
-float2 n = radial * cos(phase) * filter * Detail * .009;
+float2 n = radial * (cos(phase)*filter*.012 + turning*top*.005) * Detail;
 return float4(n, sqrt(saturate(1.-dot(n,n))), roughness);
 ''')
 for node, name in [(position, 'P'), (coated(rough, parameter('FaceCoatingRoughness', settings['Core']['roughness'])), 'Rough'), (detail, 'Detail')]:
@@ -114,9 +124,24 @@ for mask, channels, prop in [('Normal', (True, True, True, False), u.MaterialPro
 # neutral metal no longer supplies a constant fake white reflection.
 emission = edit.create_material_expression(material, u.MaterialExpressionCustom)
 emission.set_editor_property('output_type', u.CustomMaterialOutputType.CMOT_FLOAT3)
-emission.set_editor_property('code', 'return pow(max(Team.rgb, 0.), HuePurity) * Emission + Base.rgb * SurfaceLift;')
+emission.set_editor_property('code', r'''
+// The diffuser face is brighter toward the viewer than its curved sidewalls.
+// Keep the engraved insignia flat and the LED hue saturated on every skin.
+float facing = saturate(dot(normalize(N), V));
+float transmission = lerp(.58, 1.06, smoothstep(.10, .95, facing));
+float r = length(P.xy);
+float d = P.z > 5. ? abs(r-38.85)/2.35 : abs(P.z+7.1)/.85;
+float core = exp(-d*d*3.) * (1.-smoothstep(.65,3.,fwidth(d)));
+float window = Lens * step(32.,r);
+float3 tint = pow(max(Team.rgb,0.),HuePurity);
+float3 glass = lerp(tint,1.,.26*core*window);
+float energy = lerp(1.,transmission,Lens)*lerp(1.,.43+1.18*core,window);
+float bevel = pow(1.-facing,3.) * Housing;
+return glass * Emission * energy + Base.rgb * SurfaceLift
+    + float3(.075,.105,.15)*bevel;
+''')
 inputs = []
-for name in ['Team', 'Emission', 'Base', 'SurfaceLift', 'HuePurity']:
+for name in ['Team', 'Emission', 'Base', 'SurfaceLift', 'HuePurity', 'Lens', 'N', 'V', 'P', 'Housing']:
     item = u.CustomInput()
     item.set_editor_property('input_name', name)
     inputs.append(item)
@@ -124,7 +149,11 @@ emission.set_editor_property('inputs', inputs)
 for node, name in [(parameter('TeamColor', u.LinearColor(0, .55, 1, 1)), 'Team'),
                    (parameter('Emission', 0.), 'Emission'), (base, 'Base'),
                    (parameter('SurfaceLift', 0.), 'SurfaceLift'),
-                   (parameter('LEDHuePurity', 1.65), 'HuePurity')]:
+                   (parameter('LEDHuePurity', 1.65), 'HuePurity'),
+                   (parameter('DiffuserLens', 0.), 'Lens'),
+                   (canonical, 'P'), (parameter('HousingEdge', 0.), 'Housing'),
+                   (edit.create_material_expression(material, u.MaterialExpressionVertexNormalWS), 'N'),
+                   (edit.create_material_expression(material, u.MaterialExpressionCameraVectorWS), 'V')]:
     connect(node, emission, name)
 assert edit.connect_material_property(emission, '', u.MaterialProperty.MP_EMISSIVE_COLOR)
 edit.recompile_material(material)
@@ -143,9 +172,10 @@ for role, name in assets.items():
     # The dark face is a satin-coated insert, not the polished silver crown.
     # A separate dielectric F0 prevents a grazing softbox from bleaching it.
     for key, value in [('Metallic', spec['metallic']), ('Roughness', spec['roughness']),
+                       ('TurnedCrown', float(role == 'Crown')), ('HousingEdge', float(role == 'Housing')),
                        ('Specular', spec.get('specular', .5)),
                        ('Anisotropy', spec['anisotropy']), ('FinishColorScale', spec['color_scale']),
-                       ('FinishDetail', spec['detail']), ('FinishFaceCoating', spec.get('coat_center', 0.)), ('SurfaceLift', 0.)]:
+                       ('DiffuserLens', float(role == 'Diffuser')), ('FinishDetail', spec['detail']), ('FinishFaceCoating', spec.get('coat_center', 0.)), ('SurfaceLift', 0.)]:
         edit.set_material_instance_scalar_parameter_value(instance, key, value)
     # Runtime overrides LED energy on selection/hit. This is the authored idle.
     edit.set_material_instance_scalar_parameter_value(instance, 'Emission', 3.2 if role in ['Diffuser', 'Emblem'] else 0.)
@@ -156,7 +186,7 @@ for name, role in [('MI_Orange_Light_Diffuser', 'Diffuser'), ('MI_Orange_Center_
     instance = u.load_asset('/Game/TestArena/Pucks/HighDetail/' + name)
     assert isinstance(instance, u.MaterialInstanceConstant), name
     spec = settings[role]
-    for key, value in [('Emission', 3.2), ('SurfaceLift', 0.), ('FinishDetail', 0.),
+    for key, value in [('Emission', 3.2), ('DiffuserLens', float(role == 'Diffuser')), ('SurfaceLift', 0.), ('FinishDetail', 0.),
                        ('Metallic', spec['metallic']), ('Roughness', spec['roughness']),
                        ('Specular', spec.get('specular', .5)), ('FinishFaceCoating', 0.)]:
         edit.set_material_instance_scalar_parameter_value(instance, key, value)

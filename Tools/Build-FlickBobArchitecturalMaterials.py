@@ -20,9 +20,9 @@ STADIUM = "/Game/BOB/Stadium"
 # Base color, metallic, roughness, specular, emission, roughness variation,
 # finish type, detail, normal strength. Values are linear, not sRGB swatches.
 ARENA_SPECS = {
-    "01_BOB_Surface": ((.68, .50, .29), .00, .26, .48, .00, .060, 1, .90, .65),
-    "02_BOB_Wood": ((.120, .044, .019), .00, .28, .48, .00, .065, 2, .95, .75),
-    "03_BOB_InnerWall": ((.24, .12, .046), .00, .30, .48, .00, .045, 2, .70, .55),
+    "01_BOB_Surface": ((.68, .465, .25), .00, .225, .56, .00, .065, 1, .95, .53),
+    "02_BOB_Wood": ((.104, .037, .014), .00, .25, .53, .00, .065, 2, .95, .70),
+    "03_BOB_InnerWall": ((.20, .087, .029), .00, .26, .52, .00, .045, 2, .76, .52),
     "04_BOB_Red": ((.13, .002, .004), .00, .35, .48, .00, .004, 0, .15, .00),
     "05_BOB_PocketRed": ((.48, .004, .012), .06, .27, .48, .22, .004, 0, .10, .00),
     "06_BOB_PocketVoid": ((.003, .002, .003), .00, .70, .28, .00, .002, 0, .10, .00),
@@ -101,8 +101,11 @@ if (Type>.5 && Type<2.5) {
  float grainCoord=q.y*4.5+warp*2.;
  float fine=sin(grainCoord)*exp2(-2.*abs(fwidth(grainCoord)));
  float longGrain=f.noise(float2(q.x*.003,q.y*.065))-.5;
- float woodContrast=Type<1.5 ? .24 : .85;
- shade=woodContrast*(fibres*.80+longGrain*.20)+fine*(Type<1.5 ? .010 : .026);
+ float woodContrast=Type<1.5 ? .15 : .85;
+ float filament=(f.noise(float2(q.x*.026,q.y*.68+warp))-.5)
+    *exp2(-footprint*footprint*.40);
+ shade=woodContrast*(fibres*.80+longGrain*.20)+fine*(Type<1.5 ? .010 : .021)
+    +filament*(Type<1.5 ? .095 : .14);
  wear=fibres*.65+longGrain*.35;
 } else if (Type>2.5 && Type<3.5) {
  // Sealed fine-grain charcoal stone: mostly roughness variation, not strongly
