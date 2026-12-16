@@ -35,7 +35,6 @@ bool FFlickOneVsOneArenaTest::RunTest(const FString& Parameters)
 	UStaticMeshComponent* Deck = nullptr;
 	UStaticMeshComponent* FirstSwitch = nullptr;
 	TArray<UStaticMeshComponent*> Surrounds;
-	const float RimSurfaceZ = Arena->GetSurfaceZ();
 	int32 LensComponents = 0;
 	TArray<UStaticMeshComponent*> Colliders;
 	TArray<FTransform> ColliderTransforms;
@@ -48,34 +47,9 @@ bool FFlickOneVsOneArenaTest::RunTest(const FString& Parameters)
 		if (Component->GetName().StartsWith(TEXT("OneVsOneRim")))
 		{
 			++LensComponents;
-			TestTrue(TEXT("1v1 rim dressing is visible"), Component->IsVisible());
+			TestFalse(TEXT("Material lenses keep coplanar fallback inserts hidden"), Component->IsVisible());
 			TestEqual(TEXT("Rim dressing cannot collide with pucks"), Component->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
 			TestFalse(TEXT("Rim dressing cannot overlap or trigger switches"), Component->GetGenerateOverlapEvents());
-			UMaterialInterface* Material = Component->GetMaterial(0);
-			TestTrue(TEXT("Rim shader is enabled for instanced meshes, not a default-material fallback"),
-				Material && Material->GetMaterial() && Material->GetMaterial()->GetUsageByFlag(MATUSAGE_InstancedStaticMeshes));
-			if (auto* Instances = Cast<UInstancedStaticMeshComponent>(Component))
-			{
-				TestEqual(TEXT("Instanced lens count matches tuning"), Instances->GetInstanceCount(),
-					Arena->RimLensCount * (Component->GetName().Contains(TEXT("Caps")) ? 2 : 1));
-				UStaticMesh* InsertMesh = Instances->GetStaticMesh();
-				if (TestNotNull(TEXT("Flush insert mesh"), InsertMesh))
-				{
-					const FBoxSphereBounds Bounds = InsertMesh->GetBounds();
-					for (int32 Index = 0; Index < Instances->GetInstanceCount(); ++Index)
-					{
-						FTransform Transform;
-						TestTrue(TEXT("Flush insert transform exists"), Instances->GetInstanceTransform(Index, Transform));
-						const float TopZ = Transform.TransformPosition(Bounds.Origin + FVector(0.0f, 0.0f, Bounds.BoxExtent.Z)).Z;
-						const float BottomZ = Transform.TransformPosition(Bounds.Origin - FVector(0.0f, 0.0f, Bounds.BoxExtent.Z)).Z;
-						TestTrue(TEXT("Insert top is flush with the authored rim, within a sub-millimetre depth separation"),
-							TopZ >= RimSurfaceZ && TopZ <= RimSurfaceZ + 0.04f);
-						TestTrue(TEXT("Light insert is recessed into the rim surface"), BottomZ < RimSurfaceZ);
-						TestTrue(TEXT("Insert face points straight up rather than forming a raised tube"),
-							Transform.GetRotation().GetUpVector().Equals(FVector::UpVector, 0.001f));
-					}
-				}
-			}
 		}
 		if (Component->GetCollisionEnabled() != ECollisionEnabled::NoCollision)
 		{
@@ -84,29 +58,34 @@ bool FFlickOneVsOneArenaTest::RunTest(const FString& Parameters)
 		}
 	}
 	TestEqual(TEXT("Four batched non-colliding rim components"), LensComponents, 4);
-	int32 DarkBezelCount = 0;
-	for (UStaticMeshComponent* Surround : Surrounds)
+	const auto CheckBezels = [&]()
 	{
-		for (int32 Slot = 0; Slot < Surround->GetNumMaterials(); ++Slot)
+		int32 Checked = 0;
+		for (UStaticMeshComponent* Surround : Surrounds)
 		{
-			UMaterialInterface* Original = Surround->GetStaticMesh()->GetMaterial(Slot);
-			UMaterialInterface* Material = Surround->GetMaterial(Slot);
-			if (!Original || !Material || (!Original->GetName().Contains(TEXT("Brushed_Titanium"))
-				&& !Original->GetName().Contains(TEXT("Accent_Metal")))) continue;
-			FLinearColor Color, OriginalColor;
-			Material->GetVectorParameterValue(FMaterialParameterInfo(TEXT("BaseColor")), Color);
-			Original->GetVectorParameterValue(FMaterialParameterInfo(TEXT("BaseColor")), OriginalColor);
-			TestTrue(TEXT("Switch/socket edges are darker gunmetal rather than pale silver"),
-				Color.GetLuminance() < OriginalColor.GetLuminance() * 0.4f && Color.B <= 0.18f);
-			float RenderOffset = 0.0f, OriginalOffset = 0.0f;
-			Material->GetScalarParameterValue(FMaterialParameterInfo(TEXT("RenderLayerOffset")), RenderOffset);
-			Original->GetScalarParameterValue(FMaterialParameterInfo(TEXT("RenderLayerOffset")), OriginalOffset);
-			TestEqual(TEXT("Darkening a bezel preserves its authored depth offset"), RenderOffset, OriginalOffset);
-			++DarkBezelCount;
+			for (int32 Slot = 0; Slot < Surround->GetNumMaterials(); ++Slot)
+			{
+				UMaterialInterface* Source = Surround->GetStaticMesh()->GetMaterial(Slot);
+				if (!Source || (!Source->GetName().Contains(TEXT("Brushed_Titanium"))
+					&& !Source->GetName().Contains(TEXT("Accent_Metal")))) continue;
+				auto* Finish = Surround->GetMaterial(Slot);
+				if (!TestNotNull(TEXT("Bezel finish"), Finish)) continue;
+				const bool bSocket = Surround->GetName().StartsWith(TEXT("DividerSocket_"));
+				float Offset = 0.f, OriginalOffset = 0.f;
+				Source->GetScalarParameterValue(FMaterialParameterInfo(TEXT("RenderLayerOffset")), OriginalOffset);
+				Finish->GetScalarParameterValue(FMaterialParameterInfo(TEXT("RenderLayerOffset")), Offset);
+				TestEqual(TEXT("Socket art stays recessed and switch rims keep their depth"), Offset, bSocket ? -2.f : OriginalOffset);
+				FLinearColor Color;
+				Finish->GetVectorParameterValue(FMaterialParameterInfo(TEXT("BaseColor")), Color);
+				const FLinearColor Expected = bSocket ? FLinearColor(.09f,.135f,.17f) : FLinearColor(.48f,.54f,.58f);
+				TestTrue(TEXT("Socket channel is gunmetal and switch bezel is satin silver"), Color.Equals(Expected, .001f));
+				++Checked;
+			}
 		}
-	}
-	TestEqual(TEXT("Every switch and socket has its existing metal bezel shaded"), DarkBezelCount,
-		AFlickTestArena::MaxMechanismCount + AFlickTestArena::MaxPossibleLocationCount);
+		TestEqual(TEXT("Checked all switch and socket finishes"), Checked,
+			AFlickTestArena::MaxMechanismCount + AFlickTestArena::MaxPossibleLocationCount);
+	};
+	CheckBezels();
 	UMaterialInterface* StateAccent = FirstSwitch
 		? FirstSwitch->GetMaterial(FirstSwitch->GetMaterialIndex(TEXT("09_Switch_Accent"))) : nullptr;
 	TestNotNull(TEXT("Switch state material remains available"), StateAccent);
@@ -121,8 +100,34 @@ bool FFlickOneVsOneArenaTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Presentation does not move dividers"), Arena->GetDividerWorldCenter(Index).Equals(DividerLocations[Index]));
 	if (TestNotNull(TEXT("Imported deck"), Deck))
 	{
-		// Change format while menu materials are active. The shared finish stays
-		// intact while the rim and stadium follow each board's authoritative size.
+		// Collars are drawn on the existing mesh. Verify the live shader
+		// parameters instead of looking for instances of the fallback art.
+		const auto CheckRim = [&](float Radius)
+		{
+			int32 Collars = 0;
+			for (int32 Slot = 0; Slot < Deck->GetNumMaterials(); ++Slot)
+			{
+				auto* Finish = Deck->GetMaterial(Slot);
+				float Enabled = 0.f;
+				if (!Finish || !Finish->GetScalarParameterValue(FMaterialParameterInfo(TEXT("RimCollarFinish")), Enabled)
+					|| Enabled < .5f) continue;
+				++Collars;
+				TestTrue(TEXT("Collar uses architectural metal"), Finish->GetMaterial()
+					&& Finish->GetMaterial()->GetFName() == TEXT("M_ArchitecturalMetal"));
+				const auto CheckParameter = [&](const TCHAR* Name, float Expected)
+				{
+					float Value = 0.f;
+					TestTrue(Name, Finish->GetScalarParameterValue(FMaterialParameterInfo(Name), Value));
+					TestEqual(Name, Value, Expected);
+				};
+				CheckParameter(TEXT("ArenaRadius"), Radius);
+				CheckParameter(TEXT("ArenaSurfaceZ"), Arena->GetSurfaceZ());
+				CheckParameter(TEXT("RimLensCount"), static_cast<float>(Arena->RimLensCount));
+				CheckParameter(TEXT("RimLensStrength"), Arena->RimLensEmission);
+			}
+			TestTrue(TEXT("Deck has illuminated collar materials"), Collars > 0);
+		};
+		CheckRim(650.f);
 		Arena->SetMenuPresentationEnabled(true);
 		for (const int32 TeamSize : {2, 3})
 		{
@@ -133,26 +138,19 @@ bool FFlickOneVsOneArenaTest::RunTest(const FString& Parameters)
 			for (int32 Slot = 0; Slot < Deck->GetNumMaterials(); ++Slot)
 			{
 				UMaterialInterface* Material = Deck->GetMaterial(Slot);
-				if (!Material || !Material->GetName().Contains(TEXT("Arena_Surface"))) continue;
+				auto* Source = Deck->GetStaticMesh()->GetMaterial(Slot);
+				if (!Material || !Source || !Source->GetName().Contains(TEXT("Arena_Surface"))) continue;
 				FLinearColor Color;
 				float Metallic = 0.0f, Roughness = 0.0f;
 				Material->GetVectorParameterValue(FMaterialParameterInfo(TEXT("BaseColor")), Color);
 				Material->GetScalarParameterValue(FMaterialParameterInfo(TEXT("Metallic")), Metallic);
 				Material->GetScalarParameterValue(FMaterialParameterInfo(TEXT("Roughness")), Roughness);
-				TestTrue(TEXT("Every format keeps the silver deck"), Color.Equals(FLinearColor(0.60f, 0.65f, 0.69f), 0.001f));
+				TestTrue(TEXT("Every format keeps the tuned deck"), Color.Equals(Arena->OneVsOneDeckTint, 0.001f));
 				TestEqual(TEXT("Every format keeps the same metallic response"), Metallic, Arena->OneVsOneDeckMetallic);
 				TestEqual(TEXT("Every format keeps the same satin roughness"), Roughness, Arena->OneVsOneDeckRoughness);
 			}
-			for (UStaticMeshComponent* Surround : Surrounds)
-				for (int32 Slot = 0; Slot < Surround->GetNumMaterials(); ++Slot)
-				{
-					UMaterialInterface* Source = Surround->GetStaticMesh()->GetMaterial(Slot);
-					if (!Source || (!Source->GetName().Contains(TEXT("Brushed_Titanium"))
-						&& !Source->GetName().Contains(TEXT("Accent_Metal")))) continue;
-					FLinearColor Color;
-					Surround->GetMaterial(Slot)->GetVectorParameterValue(FMaterialParameterInfo(TEXT("BaseColor")), Color);
-					TestTrue(TEXT("2v2/3v3 retain darker switch/socket bezels"), Color.Equals(FLinearColor(0.09f, 0.135f, 0.17f), 0.001f));
-				}
+			CheckBezels();
+			CheckRim(Radius);
 			for (UStaticMeshComponent* Component : Components)
 			{
 				if (Component->GetName().StartsWith(TEXT("Stadium")))
@@ -172,19 +170,10 @@ bool FFlickOneVsOneArenaTest::RunTest(const FString& Parameters)
 				}
 				if (Component->GetName().StartsWith(TEXT("OneVsOneRim")))
 				{
-					TestTrue(TEXT("2v2/3v3 show the shared recessed rim lighting"), Component->IsVisible());
+					TestFalse(TEXT("Shader lenses stay free of overlapping geometry"), Component->IsVisible());
 					auto* Instances = Cast<UInstancedStaticMeshComponent>(Component);
-					if (!TestNotNull(TEXT("Batched rim"), Instances)) continue;
-					TestEqual(TEXT("Format changes do not accumulate rim instances"), Instances->GetInstanceCount(),
-						Arena->RimLensCount * (Component->GetName().Contains(TEXT("Caps")) ? 2 : 1));
-					FTransform Transform;
-					Instances->GetInstanceTransform(0, Transform);
-					TestTrue(TEXT("Larger inserts follow the arena radius"),
-						FMath::IsNearlyEqual(FVector2D(Transform.GetLocation()).Size(), Radius - 16.0f * Scale,
-							Component->GetName().Contains(TEXT("Caps")) ? 4.0f : 0.01f));
-					const FBoxSphereBounds Bounds = Instances->GetStaticMesh()->GetBounds();
-					const float TopZ = Transform.TransformPosition(Bounds.Origin + FVector(0.0f, 0.0f, Bounds.BoxExtent.Z)).Z;
-					TestTrue(TEXT("Larger light inserts stay flush, not raised lamps"), TopZ >= 250.0f && TopZ <= 250.0f + 0.04f * Scale);
+					if (TestNotNull(TEXT("Batched fallback rim"), Instances))
+						TestEqual(TEXT("Format changes do not accumulate rim instances"), Instances->GetInstanceCount(), 0);
 				}
 			}
 			// Snapshot this format's gameplay geometry before switching presentation.
@@ -198,15 +187,16 @@ bool FFlickOneVsOneArenaTest::RunTest(const FString& Parameters)
 		}
 		Arena->InitializeTestArena(650.0f, 50.0f, 250.0f, 1);
 		Arena->SetMenuPresentationEnabled(false);
-		bool bFoundSilverFloor = false;
+		bool bFoundFloor = false;
 		for (int32 Slot = 0; Slot < Deck->GetNumMaterials(); ++Slot)
 		{
 			UMaterialInterface* Material = Deck->GetMaterial(Slot);
-			if (Material && Material->GetName().Contains(TEXT("Arena_Surface")))
+			auto* Source = Deck->GetStaticMesh()->GetMaterial(Slot);
+			if (Material && Source && Source->GetName().Contains(TEXT("Arena_Surface")))
 			{
 				FLinearColor Color;
 				Material->GetVectorParameterValue(FMaterialParameterInfo(TEXT("BaseColor")), Color);
-				TestTrue(TEXT("Returning to 1v1 restores the light silver finish"), Color.R > 0.5f && Color.B > 0.5f);
+				TestTrue(TEXT("Returning to 1v1 restores the tuned deck"), Color.Equals(Arena->OneVsOneDeckTint, .001f));
 				float Metallic = 0.0f, Roughness = 0.0f, SurfaceLift = 0.0f;
 				Material->GetScalarParameterValue(FMaterialParameterInfo(TEXT("Metallic")), Metallic);
 				Material->GetScalarParameterValue(FMaterialParameterInfo(TEXT("Roughness")), Roughness);
@@ -218,12 +208,13 @@ bool FFlickOneVsOneArenaTest::RunTest(const FString& Parameters)
 				Deck->GetMaterial(Slot)->GetScalarParameterValue(FMaterialParameterInfo(TEXT("Metallic")), Metallic);
 				Deck->GetMaterial(Slot)->GetScalarParameterValue(FMaterialParameterInfo(TEXT("Roughness")), Roughness);
 				TestEqual(TEXT("Menu keeps the 1v1 metallic response instead of overwriting it"), Metallic, Arena->OneVsOneDeckMetallic);
-				TestEqual(TEXT("Menu uses its own subtle reflection roughness"), Roughness, Arena->OneVsOneMenuDeckRoughness);
+				TestEqual(TEXT("Switchyard menu retains the live deck finish"), Roughness, Arena->OneVsOneDeckRoughness);
+				CheckRim(650.f);
 				Arena->SetMenuPresentationEnabled(false);
-				bFoundSilverFloor = true;
+				bFoundFloor = true;
 			}
 		}
-		TestTrue(TEXT("Verified actual silver floor material"), bFoundSilverFloor);
+		TestTrue(TEXT("Verified actual deck material"), bFoundFloor);
 	}
 	if (FirstSwitch && StateAccent)
 	{

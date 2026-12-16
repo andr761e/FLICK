@@ -103,8 +103,9 @@ float floorZ=SurfaceZ-50.*scale;
 seam*=Seams*up*(1.-smoothstep(.5*scale,1.5*scale,abs(P.z-floorZ)));
 return float2(guide,seam);
 """)
+concourse = param("ConcourseSeams", 0.)
 for node, slot in ((position, "P"), (vertex_normal, "N"),
-                   (param("DeckGuides", 0.), "Guides"), (param("ConcourseSeams", 0.), "Seams"),
+                   (param("DeckGuides", 0.), "Guides"), (concourse, "Seams"),
                    (param("GuideWidth", 1.05), "Width"), (radius, "Radius"), (surface_z, "SurfaceZ")):
     connect(node, markings, slot)
 
@@ -137,7 +138,7 @@ def marked_property(surface, property, paint, seams=None):
 pattern = edit.create_material_expression(material, u.MaterialExpressionCustom)
 pattern.set_editor_property("output_type", u.CustomMaterialOutputType.CMOT_FLOAT4)
 inputs = []
-for key in ("P", "N", "Detail", "Deck", "Relief", "Roughness", "Base", "Collar", "Radius", "ArenaScale", "SurfaceZ", "LensCount", "Band"):
+for key in ("P", "N", "Detail", "Deck", "Relief", "Roughness", "Base", "Collar", "Radius", "ArenaScale", "SurfaceZ", "LensCount", "Band", "Concourse"):
     entry = u.CustomInput()
     entry.set_editor_property("input_name", key)
     inputs.append(entry)
@@ -184,12 +185,42 @@ roughness=clamp(roughness+Deck*Relief*drawnGrain*.18,.12,.85);
 // Existing flat collar faces receive a polished crown and dark lens gaskets.
 // This is material shading only: neither vertices nor the collision surface move.
 float scale=max(Radius/650.,.1), r=length(P.xy);
+// The central insert and outside shoulder echo the turned metal on the
+// pucks. Keep the four guide rings and their gaps on the original paint pass.
+if (Deck>.5) {
+ float d=(r-Radius*.151)/scale;
+ float pixel=max(fwidth(r)/scale,.1);
+ float insert=1.-smoothstep(-pixel,pixel,d);
+ float lip=saturate((d-1.)/pixel+.5)-saturate((d-5.8)/pixel+.5);
+ float groove=saturate((d-5.8)/pixel+.5)-saturate((d-8.2)/pixel+.5);
+ float2 axis=P.xy/max(r,1.);
+ float lobe=dot(axis,float2(.8,.6));
+ float silver=4.*lobe*lobe*(1.-lobe*lobe);
+ float ringBrush=sin(r*.82/scale)*exp2(-pixel*.8);
+ color*=lerp(float3(1.,1.,1.),float3(.64,.74,.83),insert);
+ color=lerp(color,float3(.21,.29,.35)*(.72+.70*silver+ringBrush*.22),lip);
+ color*=1.-.56*groove;
+ float outer=smoothstep(.86,.975,r/Radius);
+ color*=1.-.34*outer;
+ roughness=lerp(roughness,.19,lip)+.034*insert+.027*outer;
+}
 float top=Collar*smoothstep(.35,.8,N.z)*smoothstep(-1.8,-.8,(P.z-SurfaceZ)/max(ArenaScale,.1));
 float rim=top*smoothstep(Radius-27.*scale,Radius-25.*scale,r);
 float edge=abs((r-(Radius-12.*scale))/(12.*scale));
 color*=1.+rim*(.14-.24*pow(saturate(edge),5.));
 roughness=lerp(roughness,.17+variation*.3,rim*.8);
 float angle=atan2(P.y,P.x)/6.2831853;
+if (Concourse>.5) {
+ // Satin panels aligned to the 24 radial joints of the stadium floor.
+ float floorMask=smoothstep(.8,.98,N.z)*(1.-smoothstep(.5,1.5,abs((P.z-SurfaceZ)/scale+50.)));
+ float panelPhase=frac(angle*24.);
+ float joint=min(panelPhase,1.-panelPhase)*r*.261799/scale;
+ float bevel=1.-smoothstep(0.,6.,joint);
+ float perimeter=smoothstep(672.,925.,r/scale);
+ float satin=.5-.5*cos(panelPhase*6.2831853);
+ color*=1.+floorMask*(.11*satin-.32*bevel-.18*perimeter);
+ roughness-=floorMask*(.085*satin+.04*bevel);
+}
 float arc=abs(frac(angle*LensCount)-.5)*(6.2831853*(Radius-16.*scale)/LensCount);
 float2 lens=float2(max(arc-36.*scale,0.),r-(Radius-16.*scale));
 float distance=length(lens);
@@ -208,7 +239,7 @@ return float4(color,roughness);
 side_band = param("RimSideBand", 0.)
 for node, slot in ((position, "P"), (vertex_normal, "N"), (detail, "Detail"), (deck, "Deck"), (relief, "Relief"), (rough, "Roughness"), (base, "Base"),
                    (collar, "Collar"), (radius, "Radius"), (arena_scale, "ArenaScale"), (surface_z, "SurfaceZ"),
-                   (lens_count, "LensCount"), (side_band, "Band")):
+                   (lens_count, "LensCount"), (side_band, "Band"), (concourse, "Concourse")):
     connect(node, pattern, slot)
 mask = edit.create_material_expression(material, u.MaterialExpressionComponentMask)
 mask.set_editor_property("r", True)
@@ -349,6 +380,9 @@ float distance=length(lens), lensAA=max(fwidth(distance),.08*scale);
 float cyanMask=top*saturate((3.*scale-distance)/lensAA+.5);
 float cyanCore=saturate((1.25*scale-distance)/lensAA+.5);
 float3 cyan=cyanMask*LensStrength*(float3(.015,.43,.62)*.45+float3(.48,.88,1.)*cyanCore*.55);
+// Short falloff confined to the actual fixture and its housing.
+cyan+=top*LensStrength*float3(.0003,.007,.012)*exp2(-distance/(4.*scale));
+amber+=Band*ends*float3(.72,.18,.018)*exp2(-abs(z+23.)*.31);
 return Base.rgb*(Emission+SurfaceLift)+amber+cyan;
 """)
 for node, slot in ((position, "P"), (vertex_normal, "N"), (base, "Base"), (param("Emission", 0.), "Emission"),

@@ -490,10 +490,17 @@ void AFlickCameraPawn::ApplyArenaPostProcess()
 	Camera->PostProcessSettings.DepthOfFieldFstop = bMenuPresentation && LockerPreviewMode > 1 ? 5.6f
 		: bMenuPresentation && LockerPreviewMode == 1 ? 2.4f
 		: bOneVsOneArenaPresentation ? OneVsOneMenuFstop : 3.2f;
-	if (bShowcaseGrade)
+	// The arena grade also runs under static menus. Only an orbiting camera
+	// needs cinematic bloom, and its preset follows the actual arena format.
+	if (bPremiumMenu)
 	{
-		Camera->PostProcessSettings.BloomIntensity = bOneVsOneMenu ? OneVsOneMenuBloomIntensity : MenuBloomIntensity;
-		Camera->PostProcessSettings.BloomThreshold = bOneVsOneMenu ? 1.15f : 0.8f;
+		Camera->PostProcessSettings.BloomIntensity = bOneVsOneArenaPresentation ? OneVsOneMenuBloomIntensity : MenuBloomIntensity;
+		Camera->PostProcessSettings.BloomThreshold = bOneVsOneArenaPresentation ? 1.15f : 0.8f;
+	}
+	else if (bTestArenaPresentation && bMenuPresentation)
+	{
+		Camera->PostProcessSettings.BloomIntensity = FlickPuckFinish::ReferenceBloomIntensity;
+		Camera->PostProcessSettings.BloomThreshold = FlickPuckFinish::ReferenceBloomThreshold;
 	}
 	if (bMenuPresentation && LockerPreviewMode > 0)
 	{

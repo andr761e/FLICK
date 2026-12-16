@@ -110,6 +110,13 @@ int32 SFlickMenuArtwork::OnPaint(const FPaintArgs&, const FGeometry& Geometry, c
 		{
 			const FVector2f Uv = Min + FVector2f(Point / Size) * (Max - Min);
 			FLinearColor Color = Tint;
+			// Recede behind the playlist header. Keep the warm floor reflections
+			// visible below the cards while suppressing the high stadium lights.
+			if (Artwork == EFlickMenuArtwork::Backdrop)
+			{
+				const float Height = Point.Y / Size.Y;
+				Color *= FMath::Lerp(FLinearColor(.12f,.19f,.24f), FLinearColor(.52f,.64f,.72f), Height);
+			}
 			Color.A *= FlickArtworkGeometry::Opacity(Point,Size,EdgeFade);
 			Vertices.Add(FSlateVertex::Make(Transform,FVector2f(Point),Uv,Color.ToFColor(true)));
 		}
@@ -121,8 +128,8 @@ int32 SFlickMenuArtwork::OnPaint(const FPaintArgs&, const FGeometry& Geometry, c
 
 	// Soft lower scrim, not an opaque rectangular text band. Each horizontal
 	// slice follows the same cut silhouette as the image, including the corners.
-	// Preserve the original sample rows for existing menu cards; only callers
-	// opting into a later score-strip shade change their illustration contrast.
+	// Protect the left-aligned overline from bright pucks. Keep more of the
+	// illustration on the right and leave custom score-strip fades intact.
 	const bool bOriginalShade = FMath::IsNearlyEqual(TextShadeStart,.30f);
 	const float FadeStartY = FMath::Clamp(static_cast<float>(Size.Y)*(bOriginalShade ? .38f : TextShadeStart),Cut,static_cast<float>(Size.Y)-Cut);
 	const float FadeMidY = FMath::Clamp(static_cast<float>(Size.Y)*(bOriginalShade ? .68f : (TextShadeStart+1)*.5f),FadeStartY,static_cast<float>(Size.Y)-Cut);
@@ -135,9 +142,12 @@ int32 SFlickMenuArtwork::OnPaint(const FPaintArgs&, const FGeometry& Geometry, c
 		const float Inset = FMath::Max(0.0f, FMath::Max(Cut - Y, Y - (Size.Y - Cut)));
 		const float Fraction = Y / Size.Y;
 		const float Alpha = FMath::GetMappedRangeValueClamped(FVector2f(TextShadeStart, 1.f), FVector2f(.01f, .96f), Fraction);
-		const FColor Color = (FLinearColor(.001f, .006f, .011f, Alpha) * Tint).ToFColor(true);
-		Vertices.Add(FSlateVertex::Make(Transform, FVector2f(Inset, Y), FVector2f::ZeroVector, Color));
-		Vertices.Add(FSlateVertex::Make(Transform, FVector2f(Size.X - Inset, Y), FVector2f::ZeroVector, Color));
+		const float Caption = bOriginalShade ? FMath::SmoothStep(.28f,.68f,Fraction) : 0.f;
+		const FLinearColor Ink(.001f, .006f, .011f, Alpha);
+		const FColor Left = (Ink.CopyWithNewOpacity(FMath::Min(.97f, Alpha + Caption*.29f)) * Tint).ToFColor(true);
+		const FColor Right = (Ink.CopyWithNewOpacity(Alpha - Caption*.08f) * Tint).ToFColor(true);
+		Vertices.Add(FSlateVertex::Make(Transform, FVector2f(Inset, Y), FVector2f::ZeroVector, Left));
+		Vertices.Add(FSlateVertex::Make(Transform, FVector2f(Size.X - Inset, Y), FVector2f::ZeroVector, Right));
 		if (Row > 0)
 		{
 			const SlateIndex I = static_cast<SlateIndex>((Row - 1) * 2);

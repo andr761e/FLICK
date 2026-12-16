@@ -76,18 +76,26 @@ def coated(original, face):
 face_colour = edit.create_material_expression(material, u.MaterialExpressionMultiply)
 connect(colour, face_colour, 'A')
 connect(parameter('FaceCoatingColorScale', .5), face_colour, 'B')
-steel = optics['brushed_ring'](material, canonical, coated(colour, face_colour), parameter('TurnedCrown', 0.))
+# The crown already models the radial brush in object space. Drive its
+# contrast directly instead of drawing a second anisotropy pass with the
+# FBX's discontinuous UV tangents across every tiny bevel and LED.
+turning = edit.create_material_expression(material, u.MaterialExpressionMultiply)
+connect(parameter('TurnedCrown', 0.), turning, 'A')
+contrast = edit.create_material_expression(material, u.MaterialExpressionDivide)
+connect(parameter('Anisotropy', .2), contrast, 'A')
+contrast.set_editor_property('const_b', settings['Crown']['anisotropy'])
+connect(contrast, turning, 'B')
+steel = optics['brushed_ring'](material, canonical, coated(colour, face_colour), turning)
 assert edit.connect_material_property(steel, '', u.MaterialProperty.MP_BASE_COLOR)
 for name, value, face, prop in [('Metallic', .82, settings['Core']['metallic'], u.MaterialProperty.MP_METALLIC),
-                               ('Specular', .5, settings['Core']['specular'], u.MaterialProperty.MP_SPECULAR),
-                               ('Anisotropy', .2, settings['Core']['anisotropy'], u.MaterialProperty.MP_ANISOTROPY)]:
+                               ('Specular', .5, settings['Core']['specular'], u.MaterialProperty.MP_SPECULAR)]:
     assert edit.connect_material_property(coated(parameter(name, value), parameter('FaceCoating' + name, face)), '', prop)
 rough = parameter('Roughness', .27)
 detail = parameter('FinishDetail', .6)
 finish = edit.create_material_expression(material, u.MaterialExpressionCustom)
 finish.set_editor_property('output_type', u.CustomMaterialOutputType.CMOT_FLOAT4)
 inputs = []
-for name in ['P', 'Rough', 'Detail']:
+for name in ['P', 'Rough', 'Detail', 'N']:
     entry = u.CustomInput()
     entry.set_editor_property('input_name', name)
     inputs.append(entry)
@@ -106,11 +114,17 @@ float turning = sin(turningPhase + .28*sin(radius*.68))
 float top = smoothstep(2., 7., P.z);
 float broad = sin(P.x*.39 + sin(P.y*.28)) * sin(P.y*.47);
 float roughness = clamp(Rough + Detail*(grain*.017 + turning*top*.022 + broad*.005), .15, .62);
+// Broaden only highlights that turn through a large angle within one pixel.
+// The flat crown retains its authored polish.
+float3 dx = ddx(N), dy = ddy(N);
+float variance = dot(dx,dx) + dot(dy,dy);
+roughness = sqrt(roughness*roughness + min(.11, variance*.22));
 float2 radial = P.xy / max(radius, .01);
 float2 n = radial * (cos(phase)*filter*.012 + turning*top*.005) * Detail;
 return float4(n, sqrt(saturate(1.-dot(n,n))), roughness);
 ''')
-for node, name in [(position, 'P'), (coated(rough, parameter('FaceCoatingRoughness', settings['Core']['roughness'])), 'Rough'), (detail, 'Detail')]:
+normal = edit.create_material_expression(material, u.MaterialExpressionVertexNormalWS)
+for node, name in [(position, 'P'), (coated(rough, parameter('FaceCoatingRoughness', settings['Core']['roughness'])), 'Rough'), (detail, 'Detail'), (normal, 'N')]:
     connect(node, finish, name)
 for mask, channels, prop in [('Normal', (True, True, True, False), u.MaterialProperty.MP_NORMAL),
                               ('Roughness', (False, False, False, True), u.MaterialProperty.MP_ROUGHNESS)]:
@@ -130,8 +144,12 @@ emission.set_editor_property('code', r'''
 float facing = saturate(dot(normalize(N), V));
 float transmission = lerp(.58, 1.06, smoothstep(.10, .95, facing));
 float r = length(P.xy);
-float d = P.z > 5. ? abs(r-38.85)/2.35 : abs(P.z+7.1)/.85;
-float core = exp(-d*d*3.) * (1.-smoothstep(.65,3.,fwidth(d)));
+// Differentiate the signed distance before squaring it. Opposite sides
+// of a narrow strip must not alternate between sharp and blurred cores.
+float d = P.z > 5. ? (r-38.85)/2.35 : (P.z+7.1)/.85;
+float width = fwidth(d);
+float invVariance = rcp(1.+.5*width*width);
+float core = exp(-d*d*3.*invVariance)*sqrt(invVariance);
 float window = Lens * step(32.,r);
 float3 tint = pow(max(Team.rgb,0.),HuePurity);
 float3 glass = lerp(tint,1.,.26*core*window);
@@ -152,7 +170,7 @@ for node, name in [(parameter('TeamColor', u.LinearColor(0, .55, 1, 1)), 'Team')
                    (parameter('LEDHuePurity', 1.65), 'HuePurity'),
                    (parameter('DiffuserLens', 0.), 'Lens'),
                    (canonical, 'P'), (parameter('HousingEdge', 0.), 'Housing'),
-                   (edit.create_material_expression(material, u.MaterialExpressionVertexNormalWS), 'N'),
+                   (normal, 'N'),
                    (edit.create_material_expression(material, u.MaterialExpressionCameraVectorWS), 'V')]:
     connect(node, emission, name)
 assert edit.connect_material_property(emission, '', u.MaterialProperty.MP_EMISSIVE_COLOR)

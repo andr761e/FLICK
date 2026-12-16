@@ -648,7 +648,7 @@ TSharedRef<SWidget> SFlickGameLayer::MakeMainMenuButton(
 			+ SVerticalBox::Slot().AutoHeight()
 			[SNew(STextBlock).Text(FText::FromString(Label)).Font(DisplayFont(bPrimary ? 30 : 21)).ColorAndOpacity(bPrimary ? Ink : Paper)]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 2.0f, 0.0f, 0.0f)
-			[SNew(STextBlock).Text(FText::FromString(Detail)).Font(UiFont(10)).ColorAndOpacity(bPrimary ? Ink : Muted)
+			[SNew(STextBlock).Text(FText::FromString(Detail)).Font(UiFont(11)).ColorAndOpacity(bPrimary ? Ink : Muted)
 				.Visibility(Detail.IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible)]
 		]
 		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)

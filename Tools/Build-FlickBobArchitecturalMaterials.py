@@ -32,10 +32,10 @@ ARENA_SPECS = {
 }
 STADIUM_SPECS = {
     "01_Foundry_Black": ((.020, .023, .028), .42, .35, .48, .00, .018, 4, .45, .35),
-    "02_Blue_Steel": ((.031, .039, .047), .74, .30, .50, .00, .016, 4, .55, .35),
+    "02_Blue_Steel": ((.028, .047, .065), .74, .29, .50, .00, .016, 4, .55, .35),
     "03_Gunmetal": ((.13, .14, .145), .83, .26, .50, .00, .014, 4, .55, .35),
-    "04_Smoked_Concrete": ((.055, .051, .046), .04, .45, .48, .00, .060, 3, .90, .80),
-    "05_Aged_Brass": ((.48, .31, .13), .86, .26, .50, .00, .016, 4, .65, .35),
+    "04_Smoked_Concrete": ((.037, .044, .052), .04, .40, .48, .00, .060, 3, .90, .80),
+    "05_Aged_Brass": ((.54, .305, .092), .86, .23, .50, .00, .016, 4, .65, .35),
     "06_Warm_Pocket_Light": ((1.0, .53, .20), .00, .23, .50, 4.0, .000, 0, .00, .00),
     "07_Cyan_Score_Light": ((.035, .68, 1.0), .00, .23, .50, 4.5, .000, 0, .00, .00),
     "08_Orange_Score_Light": ((1.0, .27, .035), .00, .23, .50, 4.5, .000, 0, .00, .00),
@@ -101,7 +101,7 @@ if (Type>.5 && Type<2.5) {
  float grainCoord=q.y*4.5+warp*2.;
  float fine=sin(grainCoord)*exp2(-2.*abs(fwidth(grainCoord)));
  float longGrain=f.noise(float2(q.x*.003,q.y*.065))-.5;
- float woodContrast=Type<1.5 ? .15 : .85;
+ float woodContrast=Type<1.5 ? .25 : .85;
  float filament=(f.noise(float2(q.x*.026,q.y*.68+warp))-.5)
     *exp2(-footprint*footprint*.40);
  shade=woodContrast*(fibres*.80+longGrain*.20)+fine*(Type<1.5 ? .010 : .021)
@@ -122,6 +122,32 @@ if (Type>.5 && Type<2.5) {
 }
 float3 color=Base.rgb*(1.+shade*Detail);
 float roughness=clamp(Roughness+wear*Variation*Detail,.16,.95);
+// The imported board has a 620 cm half-span and 66 cm pockets at (+/-470,
+// +/-470). Local coordinates keep the inlay registered at every arena scale.
+if (Type>.5 && Type<1.5) {
+ float2 qBoard=abs(Board.xy);
+ float rail=620.-max(qBoard.x,qBoard.y);
+ float mouth=length(qBoard-470.)-66.;
+ float railPixel=max(fwidth(rail),.1), pocketPixel=max(fwidth(mouth),.1);
+ float contact=.39*exp2(-max(rail,0.)*.095)+.24*exp2(-max(mouth,0.)*.19);
+ color*=1.-contact*float3(.88,1.,1.12);
+ // A flush walnut stringer with a honey-coloured pinline sits outside
+ // the aiming marks. Integrate thin bands over the pixel footprint.
+ float border=saturate((rail-11.)/railPixel+.5)-saturate((rail-16.)/railPixel+.5);
+ float bead=saturate((rail-12.)/railPixel+.5)-saturate((rail-13.6)/railPixel+.5);
+ float lip=saturate((mouth-.4)/pocketPixel+.5)-saturate((mouth-5.)/pocketPixel+.5);
+ float trim=max(border,lip);
+ color=lerp(color,float3(.135,.049,.017)*(1.+shade),trim);
+ color=lerp(color,float3(.66,.36,.105),bead);
+ roughness=lerp(roughness,.18,trim);
+}
+if (Type>1.5 && Type<2.5) {
+ float side=max(abs(Board.x),abs(Board.y));
+ float radius=abs(side-636.);
+ float crown=1.-smoothstep(5.,17.,radius);
+ color*=1.+.32*crown;
+ roughness-=.035*crown;
+}
 return float4(color,roughness);
 """
 
@@ -218,8 +244,10 @@ def author_parent(material):
     position = expression(u.MaterialExpressionWorldPosition, "WorldPosition")
     vertex_normal = expression(u.MaterialExpressionVertexNormalWS, "VertexNormal")
     detail = parameter("FinishDetail", .7)
+    board = expression(u.MaterialExpressionVertexInterpolator, "BoardPosition")
+    connect(expression(u.MaterialExpressionPreSkinnedPosition, "BoardLocal"), board, "VS")
     sources = {
-        "P": position, "N": vertex_normal, "Base": base,
+        "P": position, "N": vertex_normal, "Base": base, "Board": board,
         "Type": parameter("FinishType", 0.), "Detail": detail,
         "GrainScale": parameter("GrainScale", 1.),
         "Roughness": roughness, "Variation": parameter("RoughnessVariation", .02),

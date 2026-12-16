@@ -20,7 +20,25 @@ def param(name,value):
 def prop(node,target):assert edit.connect_material_property(node,'',target)
 base=param('BaseColor',u.LinearColor(.02,.03,.04,1))
 prop(param('Metallic',.85),u.MaterialProperty.MP_METALLIC)
-prop(param('Roughness',.27),u.MaterialProperty.MP_ROUGHNESS)
+roughness=param('Roughness',.27)
+normal=edit.create_material_expression(parent,u.MaterialExpressionVertexNormalWS)
+filtered=edit.create_material_expression(parent,u.MaterialExpressionCustom)
+filtered.set_editor_property('output_type',u.CustomMaterialOutputType.CMOT_FLOAT1)
+filtered.set_editor_property('code',r"""
+// Same geometric specular filter as the classic puck. Preserve the flat
+// face and widen only highlights that are smaller than a pixel.
+float3 dx=ddx(N), dy=ddy(N);
+return sqrt(Rough*Rough + min(.11,(dot(dx,dx)+dot(dy,dy))*.22));
+""")
+filter_inputs=[]
+for key in ('N','Rough'):
+    pin=u.CustomInput()
+    pin.set_editor_property('input_name',key)
+    filter_inputs.append(pin)
+filtered.set_editor_property('inputs',filter_inputs)
+assert edit.connect_material_expressions(normal,'',filtered,'N')
+assert edit.connect_material_expressions(roughness,'',filtered,'Rough')
+prop(filtered,u.MaterialProperty.MP_ROUGHNESS)
 prop(param('Specular',.35),u.MaterialProperty.MP_SPECULAR)
 prop(param('PuckEnvironmentResponse',.16),u.MaterialProperty.MP_AMBIENT_OCCLUSION)
 # Soft edge-to-core luminance gives the cyan/yellow glass inserts a rounded
@@ -94,7 +112,7 @@ ci=[]
 for key in ['R','Rough','Gain']:
     entry=u.CustomInput();entry.set_editor_property('input_name',key);ci.append(entry)
 cards.set_editor_property('inputs',ci)
-for node,slot in [(edit.create_material_expression(parent,u.MaterialExpressionReflectionVectorWS),'R'),(param('Roughness',.27),'Rough'),(param('StudioReflection',0.),'Gain')]:
+for node,slot in [(edit.create_material_expression(parent,u.MaterialExpressionReflectionVectorWS),'R'),(filtered,'Rough'),(param('StudioReflection',0.),'Gain')]:
     assert edit.connect_material_expressions(node,'',cards,slot)
 reflected=edit.create_material_expression(parent,u.MaterialExpressionAdd)
 assert edit.connect_material_expressions(addition,'',reflected,'A')
