@@ -42,6 +42,9 @@ private:
 	TStrongObjectPtr<UTexture2D> Texture;
 	mutable FSlateBrush Brush;
 	// Slate copies submissions; keep scratch capacity across paints.
+	// The clip mask depends on widget size and immutable style, never skin or transform.
+	mutable FVector2D MaskSize = FVector2D::ZeroVector;
+	mutable TArray<TArray<FVector2D>> MaskPolygons;
 	mutable TArray<FSlateVertex> PaintVertices;
 	mutable TArray<SlateIndex> PaintIndices;
 };

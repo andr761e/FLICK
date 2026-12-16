@@ -73,7 +73,7 @@ float scale=max(Radius/650.,.1), r=length(P.xy);
 float up=saturate((N.z-.8)*5.);
 float cross=max(ink.stroke(P.x,Width*.5*scale),ink.stroke(P.y,Width*.5*scale))
  *ink.coverage(max(abs(P.x),abs(P.y))-Radius*.94);
-float inner=ink.stroke(r-Radius*.151,.65*scale);
+float inner=ink.stroke(r-Radius*.151,Width*.56*scale);
 float rings=max(max(ink.stroke(r-Radius*.36,Width*.5*scale),ink.stroke(r-Radius*.52,Width*.5*scale)),
                 max(ink.stroke(r-Radius*.705,Width*.5*scale),ink.stroke(r-Radius*.855,Width*.5*scale)));
 // Match the existing 3/192-segment break immediately after each cardinal axis.
@@ -92,6 +92,15 @@ float radial=ink.stroke(r*sin(nearest),.6*scale)
 float joints=max(ink.stroke(r-935.9*scale,.9*scale),
                  max(ink.stroke(r-1225.9*scale,.9*scale),ink.stroke(r-1475.9*scale,.9*scale)));
 float seam=max(radial,joints);
+// A narrow dark keyline under the inlay. Use signed, continuous distances
+// so the two edges remain stable as the camera moves across a guide.
+float keyWidth=(Width*.5+.8)*scale;
+float key=max(ink.stroke(P.x,keyWidth),ink.stroke(P.y,keyWidth))*ink.coverage(max(abs(P.x),abs(P.y))-Radius*.94);
+float ringDist=min(min(abs(r-Radius*.36),abs(r-Radius*.52)),min(abs(r-Radius*.705),abs(r-Radius*.855)));
+key=max(key,saturate((keyWidth-ringDist)/max(fwidth(r),.001)+.5)*ink.coverage(-gap));
+float indexAngle=angle-round(angle*96./6.2831853)*(6.2831853/96.);
+float indices=ink.stroke(r*sin(indexAngle),.72*scale)*ink.stroke(r-Radius*.928,4.*scale);
+float engraving=Guides*up*(.48*saturate(key-guide)* (1.-guide)+.68*indices);
 // Retain the 48 timing ticks that share the authored seam material slot.
 float tickStep=3.141592654/24.;
 float tick=floor(angle/tickStep+.5), localAngle=angle-tick*tickStep;
@@ -101,11 +110,12 @@ float tickCoverage=ink.stroke(r*cos(localAngle)-1055.*scale,1.25*scale)
 seam=max(seam,tickCoverage);
 float floorZ=SurfaceZ-50.*scale;
 seam*=Seams*up*(1.-smoothstep(.5*scale,1.5*scale,abs(P.z-floorZ)));
-return float2(guide,seam);
+return float2(guide,max(seam,engraving));
 """)
 concourse = param("ConcourseSeams", 0.)
+guides = param("DeckGuides", 0.)
 for node, slot in ((position, "P"), (vertex_normal, "N"),
-                   (param("DeckGuides", 0.), "Guides"), (concourse, "Seams"),
+                   (guides, "Guides"), (concourse, "Seams"),
                    (param("GuideWidth", 1.05), "Width"), (radius, "Radius"), (surface_z, "SurfaceZ")):
     connect(node, markings, slot)
 
@@ -138,7 +148,7 @@ def marked_property(surface, property, paint, seams=None):
 pattern = edit.create_material_expression(material, u.MaterialExpressionCustom)
 pattern.set_editor_property("output_type", u.CustomMaterialOutputType.CMOT_FLOAT4)
 inputs = []
-for key in ("P", "N", "Detail", "Deck", "Relief", "Roughness", "Base", "Collar", "Radius", "ArenaScale", "SurfaceZ", "LensCount", "Band", "Concourse"):
+for key in ("P", "N", "Detail", "Deck", "Relief", "Roughness", "Base", "Collar", "Radius", "ArenaScale", "SurfaceZ", "LensCount", "Band", "Concourse", "Guides", "Hub", "SwitchRadius"):
     entry = u.CustomInput()
     entry.set_editor_property("input_name", key)
     inputs.append(entry)
@@ -197,6 +207,13 @@ if (Deck>.5) {
  float lobe=dot(axis,float2(.8,.6));
  float silver=4.*lobe*lobe*(1.-lobe*lobe);
  float ringBrush=sin(r*.82/scale)*exp2(-pixel*.8);
+ // Keep the locker neutral. Turned bands share the radii of the rule lines.
+ float turned=sin(r*2.7/scale)*exp2(-2.8*pixel);
+ float bandPolish=smoothstep(.36-pixel/650.,.36+pixel/650.,r/Radius)
+                 -smoothstep(.52-pixel/650.,.52+pixel/650.,r/Radius);
+ color*=lerp(float3(1.,1.,1.),float3(.46,.395,.345),Guides);
+ roughness=clamp(roughness+Guides*(.017-.031*bandPolish+.038*turned+.014*ringBrush
+                 +.032*(scuff-.5)+.055*drawnGrain),.15,.85);
  color*=lerp(float3(1.,1.,1.),float3(.64,.74,.83),insert);
  color=lerp(color,float3(.21,.29,.35)*(.72+.70*silver+ringBrush*.22),lip);
  color*=1.-.56*groove;
@@ -225,21 +242,43 @@ float arc=abs(frac(angle*LensCount)-.5)*(6.2831853*(Radius-16.*scale)/LensCount)
 float2 lens=float2(max(arc-36.*scale,0.),r-(Radius-16.*scale));
 float distance=length(lens);
 float aa=max(fwidth(distance),.08*scale);
-float gasket=rim*(1.-smoothstep(4.0*scale-aa,4.0*scale+aa,distance));
-color=lerp(color,float3(.014,.025,.032),gasket*.88);
-roughness=lerp(roughness,.2,gasket);
+float gasket=rim*saturate((5.1*scale-distance)/aa+.5);
+float bezel=rim*saturate((6.4*scale-distance)/aa+.5)-gasket;
+color=lerp(color,float3(.22,.26,.29),bezel*.78);
+color=lerp(color,float3(.006,.011,.016),gasket*.94);
+roughness=lerp(roughness,.36,gasket);
 // Amber slots retain an actual dark surround on the same cylindrical wall.
 float z=(P.z-SurfaceZ)/max(ArenaScale,.1);
 float segment=abs(frac(angle*28.+.5)-.5);
 float ends=1.-smoothstep(.305-max(fwidth(segment),.002),.305+max(fwidth(segment),.002),segment);
 float recess=Band*ends*(1.-smoothstep(4.1,4.1+max(fwidth(z),.08),abs(z+23.)));
 color=lerp(color,float3(.008,.010,.014),recess*.8);
+// The housing occupies 82–100% of the pad radius. Shade the existing
+// titanium annulus in object-centred coordinates, including its side wall.
+if (SwitchRadius>0.) {
+ float2 q=(P.xy-Hub.xy)*(40./SwitchRadius);
+ float rho=length(q), px=max(fwidth(rho),.05);
+ float face=smoothstep(.35,.9,N.z);
+ float phase=atan2(q.y,q.x);
+ float a=phase-round(phase/.78539816)*.78539816;
+ float bolt=length(float2(rho-36.5,rho*sin(a)));
+ float footprint=max(max(length(ddx(q)),length(ddy(q))),.05);
+ float cut=saturate((.35-abs(rho-34.))/px+.5)*min(1.,.7/px);
+ float chamfer=saturate((rho-38.8)/px+.5);
+ float socket=saturate((1.05-bolt)/footprint+.5)*saturate(2./footprint);
+ float pin=saturate((.55-bolt)/footprint+.5)*saturate(1./footprint);
+ float glint=.72+.23*cos(phase*4.+.55)+.05*sin(rho*8.)*exp2(-5.*px);
+ color*=lerp(.19,glint,face)*(1.-.86*cut)*(1.-.93*socket)+.38*pin+.22*chamfer*face;
+ roughness=lerp(.32,.23-.075*chamfer+.13*cut+.08*socket,face);
+}
 return float4(color,roughness);
 """)
 side_band = param("RimSideBand", 0.)
 for node, slot in ((position, "P"), (vertex_normal, "N"), (detail, "Detail"), (deck, "Deck"), (relief, "Relief"), (rough, "Roughness"), (base, "Base"),
                    (collar, "Collar"), (radius, "Radius"), (arena_scale, "ArenaScale"), (surface_z, "SurfaceZ"),
-                   (lens_count, "LensCount"), (side_band, "Band"), (concourse, "Concourse")):
+                   (lens_count, "LensCount"), (side_band, "Band"), (concourse, "Concourse"), (guides, "Guides"),
+                   (edit.create_material_expression(material, u.MaterialExpressionObjectPositionWS), "Hub"),
+                   (param("SwitchRadius", 0.), "SwitchRadius")):
     connect(node, pattern, slot)
 mask = edit.create_material_expression(material, u.MaterialExpressionComponentMask)
 mask.set_editor_property("r", True)
@@ -353,7 +392,7 @@ assert edit.connect_material_property(floor_offset, "", u.MaterialProperty.MP_WO
 emission = edit.create_material_expression(material, u.MaterialExpressionCustom)
 emission.set_editor_property("output_type", u.CustomMaterialOutputType.CMOT_FLOAT3)
 inputs = []
-for key in ("P", "N", "Base", "Emission", "SurfaceLift", "Band", "SurfaceZ", "ArenaScale", "Collar", "Radius", "LensCount", "LensStrength"):
+for key in ("P", "N", "Base", "Emission", "SurfaceLift", "Band", "SurfaceZ", "ArenaScale", "Collar", "Radius", "LensCount", "LensStrength", "SignalAxis", "SignalTravel"):
     entry = u.CustomInput()
     entry.set_editor_property("input_name", key)
     inputs.append(entry)
@@ -383,12 +422,16 @@ float3 cyan=cyanMask*LensStrength*(float3(.015,.43,.62)*.45+float3(.48,.88,1.)*c
 // Short falloff confined to the actual fixture and its housing.
 cyan+=top*LensStrength*float3(.0003,.007,.012)*exp2(-distance/(4.*scale));
 amber+=Band*ends*float3(.72,.18,.018)*exp2(-abs(z+23.)*.31);
-return Base.rgb*(Emission+SurfaceLift)+amber+cyan;
+float along=dot(float3(P.xy,1.),SignalAxis.rgb);
+float pulse=1.-smoothstep(.025,.24,abs(along-SignalTravel));
+return Base.rgb*(Emission+SurfaceLift+8.*pulse)+amber*float3(.56,.43,.34)+cyan*.84;
 """)
 for node, slot in ((position, "P"), (vertex_normal, "N"), (base, "Base"), (param("Emission", 0.), "Emission"),
                    (param("SurfaceLift", 0.), "SurfaceLift"), (side_band, "Band"),
                    (surface_z, "SurfaceZ"), (arena_scale, "ArenaScale"), (collar, "Collar"), (radius, "Radius"),
-                   (lens_count, "LensCount"), (param("RimLensStrength", 30.), "LensStrength")):
+                   (lens_count, "LensCount"), (param("RimLensStrength", 30.), "LensStrength"),
+                   (param("SignalAxis", u.LinearColor(0, 0, 0, 0)), "SignalAxis"),
+                   (param("SignalTravel", -1.), "SignalTravel")):
     connect(node, emission, slot)
 # Tiny HDR strips are unreliable stochastic GI/reflection emitters. Keep their
 # full visible radiance, but a bounded traced contribution: the explicit local

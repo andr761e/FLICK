@@ -12,7 +12,7 @@ settings do not overwrite the developer's normal profile. No Steam connection is
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Home', 'Invite', 'Party', 'Challenges', 'Play', 'Format', 'CompetitiveFormat', 'Profile', 'Customize', 'CustomizePuck', 'PrivateMatch', 'TeamSelection', 'Spectator', 'Settings', 'Video', 'Lighting', 'LightingPreview', 'Lineup', 'Class', 'Shop', 'Social', 'Match', 'Replay', 'AimArrow', 'PuckHover', 'PuckDetail', 'Training', 'TrainingMenu', 'FreePlayMenu', 'Practice', 'PracticePacks', 'Pause', 'Result', 'PostMatch', 'PostMatchPrivate', 'PostMatchBob', 'PostMatchBobRanked', 'PostMatchRanked', 'Scoreboard', 'TestArena', 'SwitchRim', 'StadiumSteps', 'TestArenaStates', 'TestArenaSettings', 'Bob', 'BobPocket', 'BobStriker')]
+    [ValidateSet('Home', 'Invite', 'Party', 'Challenges', 'Play', 'Format', 'CompetitiveFormat', 'Profile', 'Customize', 'CustomizePuck', 'PrivateMatch', 'TeamSelection', 'Spectator', 'Settings', 'Video', 'Lighting', 'LightingPreview', 'Lineup', 'Class', 'Shop', 'Social', 'Match', 'Replay', 'AimArrow', 'PuckHover', 'PuckDetail', 'Training', 'TrainingMenu', 'FreePlayMenu', 'Practice', 'PracticePacks', 'Pause', 'Result', 'PostMatch', 'PostMatchPrivate', 'PostMatchBob', 'PostMatchBobRanked', 'PostMatchRanked', 'Scoreboard', 'TestArena', 'SwitchRim', 'StadiumSteps', 'Gallery', 'TestArenaStates', 'TestArenaSettings', 'Bob', 'BobGallery', 'BobWell', 'BobPocket', 'BobStriker')]
     [string[]]$Screen = @('Home'),
     [ValidateRange(640, 7680)]
     [int]$Width = 1600,
@@ -119,8 +119,11 @@ $previewFlags = @{
     Challenges = @('-FlickChallengesPreview')
     TestArena = @('-FlickTestArenaPreview')
     SwitchRim = @('-FlickTestArenaPreview', '-FlickSwitchRimPreview')
+    Gallery = @('-FlickTestArenaPreview', '-FlickGalleryPreview')
     StadiumSteps = @('-FlickTestArenaPreview', '-FlickStadiumStepPreview')
     Bob = @('-FlickBobPreview')
+    BobGallery = @('-FlickBobPreview', '-FlickBobGalleryPreview')
+    BobWell = @('-FlickBobPreview', '-FlickBobWellPreview')
     BobStriker = @('-FlickBobPreview', '-FlickBobStrikerPreview')
     BobPocket = @('-FlickBobPocketTest')
     TestArenaSettings = @('-FlickTestArenaSettingsPreview')

@@ -173,6 +173,7 @@ public:
 	void RefreshLightingSettings();
 	void SetLockerPreview(int32 Category);
 	void RotateLockerPreview(float DeltaDegrees);
+	void ZoomLockerPreview(float Steps);
 	void UpdateLockerPreview(float DeltaSeconds);
 
 	bool CanSelectPiece(const AFlickPiece* Piece) const;
@@ -305,6 +306,8 @@ public:
 	void StartSelectedMatch();
 	void OpenPrivateMatchSetup();
 	void ClosePrivateMatchSetup();
+	bool CanEditPrivateRules() const;
+	bool ApplyPrivateRules(FFlickPrivateMatchSettings Rules);
 	void CyclePrivateMatchSetting(EFlickPrivateMatchSetting Setting, int32 Direction);
 	void TogglePrivateMatchSlot(APlayerController* RequestingPlayer, EFlickTeam Team, int32 PlayerSlot);
 	void SetPrivateMatchSpectating(APlayerController* RequestingPlayer);

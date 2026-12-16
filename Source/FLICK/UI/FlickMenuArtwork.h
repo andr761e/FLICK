@@ -29,6 +29,7 @@ public:
 		SLATE_ARGUMENT(EFlickMenuArtwork, Artwork)
 		SLATE_ARGUMENT(float, CutSize)
 		SLATE_ARGUMENT(bool, ShadeForText)
+		SLATE_ATTRIBUTE(bool, Selected)
 		SLATE_ARGUMENT(float, TextShadeStart)
 		SLATE_ARGUMENT(FMargin, EdgeFade)
 	SLATE_END_ARGS()
@@ -41,6 +42,8 @@ private:
 	EFlickMenuArtwork Artwork = EFlickMenuArtwork::Casual;
 	float CutSize = 0;
 	bool bShadeForText = false;
+	TAttribute<bool> Selected;
+	float Focus = 0.f;
 	float TextShadeStart = .30f;
 	FMargin EdgeFade;
 	TStrongObjectPtr<UTexture2D> Texture;

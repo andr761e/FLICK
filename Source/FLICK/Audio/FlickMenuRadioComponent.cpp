@@ -70,7 +70,10 @@ FString UFlickMenuRadioComponent::GetStatus() const
 	if (Settings && Settings->IsReplayMusicMutedForStreaming()) return TEXT("MUSIC MUTED / STREAM SAFE");
 	if (!IsEnabled()) return TEXT("PAUSED");
 	if (!Music) return TEXT("TUNING IN...");
-	return FString::Printf(TEXT("FLICK ORIGINALS / %s"), FlickRadioSynthesis::GetStyle(Track));
+	const int32 Duration = FMath::CeilToInt(FlickRadioSynthesis::GetDuration(Track));
+	const int32 Elapsed = FMath::Clamp(FMath::FloorToInt(PlayedSeconds), 0, Duration);
+	return FString::Printf(TEXT("%d:%02d / %d:%02d   //   %s"), Elapsed / 60, Elapsed % 60,
+		Duration / 60, Duration % 60, FlickRadioSynthesis::GetStyle(Track));
 }
 float UFlickMenuRadioComponent::GetProgress() const
 {
@@ -160,8 +163,8 @@ void UFlickMenuRadioComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 	// AdjustVolume(..., 0) schedules an Unreal voice stop, so it cannot be used
 	// for a resumable radio pause. Fade the multiplier, then release the voice.
 	AppliedVolume = FMath::Lerp(FadeStartVolume, WantAudio ? Volume : 0.0f,
-		FMath::Clamp(static_cast<float>((Now - FadeStartedAt) / (WantAudio ? 0.6 : 0.35)), 0.0f, 1.0f));
-	Music->SetVolumeMultiplier(AppliedVolume);
+		FMath::SmoothStep(0.f, 1.f, static_cast<float>((Now - FadeStartedAt) / (WantAudio ? 0.6 : 0.35))));
+	if (!FMath::IsNearlyEqual(Music->VolumeMultiplier, AppliedVolume, 1.e-6f)) Music->SetVolumeMultiplier(AppliedVolume);
 	PlayedSeconds += RealDelta;
 	if (!WantAudio && Now >= PauseAt) { SuspendPlayback(); return; }
 	if (WantAudio)

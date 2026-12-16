@@ -87,7 +87,9 @@ AFlickBobArena::AFlickBobArena()
 	HighDetailStadiumStructure->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	HighDetailStadiumStructure->SetGenerateOverlapEvents(false);
 	HighDetailStadiumStructure->SetCanEverAffectNavigation(false);
-	HighDetailStadiumStructure->SetCastShadow(true);
+	// The distant gallery sits outside the board lights. Keep the table and
+	// pieces as shadow casters without submitting the entire venue per light.
+	HighDetailStadiumStructure->SetCastShadow(false);
 	HighDetailStadiumLights = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HighDetailStadiumLights"));
 	HighDetailStadiumLights->SetupAttachment(SceneRoot);
 	HighDetailStadiumLights->SetCollisionEnabled(ECollisionEnabled::NoCollision);

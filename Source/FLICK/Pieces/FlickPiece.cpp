@@ -3,7 +3,8 @@
 #include "Core/FlickPuckPalette.h"
 #include "Core/FlickPuckFinish.h"
 #include "Core/FlickCosmeticCatalog.h"
-#include "Core/FlickVisualSettings.h"
+#include "Core/FlickRingSettings.h"
+#include "Player/FlickPlayerState.h"
 #include "ProceduralMeshComponent.h"
 
 #include "Components/StaticMeshComponent.h"
@@ -327,6 +328,23 @@ void AFlickPiece::BeginPlay()
 	UpdateArrivalVisuals();
 }
 
+static int32 RingProfileFor(const AFlickPlayerController* Viewer, EFlickTeam ViewerTeam, EFlickTeam Team, int32 Slot)
+{
+	if (!Viewer || ViewerTeam == EFlickTeam::None || Team == EFlickTeam::None || Slot < 0 || Slot >= 3) return INDEX_NONE;
+	if (Team != ViewerTeam) return Slot;
+	const auto* Local = Viewer->GetPlayerState<AFlickPlayerState>();
+	if (!Local) return INDEX_NONE;
+	int32 Ally = 0;
+	for (int32 Seat = 0; Seat <= Slot; ++Seat)
+	{
+		const bool bOwned = Local->ControlsPrivateSlot(Team,Seat)
+			|| (Local->GetTeam() == Team && Local->GetTeamPlayerSlot() == Seat);
+		if (Seat == Slot) return !bOwned && Ally < 2 ? FlickRingSettings::FirstAlly + Ally : INDEX_NONE;
+		if (!bOwned) ++Ally;
+	}
+	return INDEX_NONE;
+}
+
 void AFlickPiece::Tick(const float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -361,7 +379,14 @@ void AFlickPiece::Tick(const float DeltaSeconds)
 	const AFlickPlayerController* IndicatorViewer = GetWorld()
 		? Cast<AFlickPlayerController>(GetWorld()->GetFirstPlayerController()) : nullptr;
 	const EFlickTeam ViewerTeam = IndicatorViewer ? IndicatorViewer->GetLocalTeam() : EFlickTeam::None;
-	const bool bViewerChanged = ViewerTeam != LastIndicatorViewerTeam;
+	const int32 Profile = RingProfileFor(IndicatorViewer,ViewerTeam,Team,OwningPlayerSlot);
+	const auto Ring = FlickRingSettings::Get(Profile);
+	const bool bViewerChanged = ViewerTeam != LastIndicatorViewerTeam || Profile != LastRingProfile
+		|| Ring.Color != LastRingColor || Ring.Width != LastRingWidth || Ring.Pattern != LastRingPattern;
+	LastRingProfile = Profile;
+	LastRingColor = Ring.Color;
+	LastRingWidth = Ring.Width;
+	LastRingPattern = Ring.Pattern;
 	LastIndicatorViewerTeam = ViewerTeam;
 	// Saved playback also restores the recorded visibility/light state above.
 	// Retain its full highlight refresh if a replay puck is selected or hovered.
@@ -1609,7 +1634,9 @@ void AFlickPiece::ApplyVisuals()
 	const bool bTeammate = bHasLocalTeam ? Viewer->GetLocalTeam() == Team : Team == EFlickTeam::Player1;
 	const AFlickGameState* IndicatorState = GetWorld() ? GetWorld()->GetGameState<AFlickGameState>() : nullptr;
 	const bool bBobOpponent = IndicatorState && IndicatorState->ActiveMatchVariant == EFlickMatchVariant::Bob && !bTeammate;
-	const FLinearColor HaloColor = bHasLocalTeam && !bTeammate ? FlickVisualSettings::GetOpponentRingTint() : Team == EFlickTeam::Player2
+	const auto Ring = FlickRingSettings::Get(RingProfileFor(Viewer, bHasLocalTeam ? Viewer->GetLocalTeam() : EFlickTeam::None, Team, OwningPlayerSlot));
+	const FLinearColor HaloColor = Ring.Color >= 0 ? FlickVisualSettings::GetOpponentRingPaletteColor(Ring.Color)
+		: bHasLocalTeam && !bTeammate ? FlickVisualSettings::GetOpponentRingTint() : Team == EFlickTeam::Player2
 		? FLinearColor(1.0f, 0.10f, 0.01f) : Team == EFlickTeam::Player1
 			? FLinearColor(0.0f, 0.38f, 1.0f) : GetTeamColor(Team);
 	FLinearColor PipColor = FMath::Lerp(
@@ -1719,7 +1746,9 @@ void AFlickPiece::ApplyVisuals()
 
 	const int32 IndicatorStyle = FlickVisualSettings::GetPuckIndicatorStyle();
 	const bool bShowIndicator = !bEliminated && !bPregamePreview && !bCosmeticPreview && !bLocalOwnershipRing;
-	const bool bDashed = IndicatorStyle > 0 && !bTeammate;
+	const bool bDashed = Ring.Pattern == 0 ? IndicatorStyle > 0 && !bTeammate : Ring.Pattern >= 2;
+	constexpr float Widths[] = {1.f, .65f, 1.4f, 1.85f};
+	const float WidthScale = Widths[Ring.Width];
 	SelectionHalo->SetVisibility(bShowIndicator && !bDashed);
 	if (!TeamIndicatorMaterial && !TeamIndicatorDashes.IsEmpty())
 	{
@@ -1737,8 +1766,8 @@ void AFlickPiece::ApplyVisuals()
 		Dash->SetRelativeLocation(FVector(FMath::Cos(Angle) * PieceRadius * 1.18f / XYScale,
 			FMath::Sin(Angle) * PieceRadius * 1.18f / XYScale, (-PieceThickness * .5f + .8f) / ZScale));
 		Dash->SetRelativeRotation(FRotator(0, FMath::RadiansToDegrees(Angle) + 90, 0));
-		Dash->SetRelativeScale3D(FVector(PieceRadius * .32f / (100 * XYScale),
-			PieceRadius * (bBobOpponent ? .20f : .12f) / (100 * XYScale), 1.2f / (100 * ZScale)));
+		Dash->SetRelativeScale3D(FVector(PieceRadius * (Ring.Pattern == 3 ? .13f : .32f) / (100 * XYScale),
+			PieceRadius * WidthScale * (bBobOpponent ? .20f : .12f) / (100 * XYScale), 1.2f / (100 * ZScale)));
 		Dash->SetVisibility(bShowIndicator && bDashed);
 	}
 	TeamIndicatorLabel->SetRelativeLocation(FVector(0, -PieceRadius * 1.55f / XYScale,
@@ -1750,6 +1779,7 @@ void AFlickPiece::ApplyVisuals()
 	TeamIndicatorLabel->SetVisibility(bShowIndicator && IndicatorStyle == 2);
 	SelectionHaloWidth = bBobOpponent ? 1.30f : FlickVisualSettings::IsColorBlindAssistEnabled()
 		? (bTeammate ? 1.12f : 1.25f) : 1.15f;
+	SelectionHaloWidth = 1.f + (SelectionHaloWidth - 1.f) * WidthScale;
 	UpdateSelectionPulse();
 
 	// Type marks are part of the face treatment, never floating TextRender labels.

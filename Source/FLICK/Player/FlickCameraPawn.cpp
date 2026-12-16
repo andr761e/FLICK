@@ -123,7 +123,7 @@ void AFlickCameraPawn::Tick(const float DeltaSeconds)
 			MenuOrbitAngle = FMath::Atan2(MenuCameraLocation.Y, MenuCameraLocation.X);
 			bMenuOrbitInitialized = true;
 		}
-		MenuOrbitAngle = FMath::Fmod(MenuOrbitAngle + FMath::DegreesToRadians(MenuOrbitDegreesPerSecond) * DeltaSeconds, 2.0f * PI);
+		MenuOrbitAngle = FMath::Fmod(MenuOrbitAngle + FMath::DegreesToRadians(MenuOrbitDegreesPerSecond * (bHomePuckPresentation ? .72f : 1.f)) * DeltaSeconds, 2.0f * PI);
 		const float Radius = FVector2D(MenuCameraLocation.X, MenuCameraLocation.Y).Size() * ArenaFramingScale * MenuOrbitRadiusScale
 			* (bOneVsOneArenaPresentation ? OneVsOneMenuDistanceMultiplier : 1.0f);
 		MenuTargetLocation = FVector(Radius * FMath::Cos(MenuOrbitAngle), Radius * FMath::Sin(MenuOrbitAngle),
@@ -153,6 +153,9 @@ void AFlickCameraPawn::Tick(const float DeltaSeconds)
 			// A close product view of the actual puck. Other previews retain
 			// their wider framing for travel, arrival and knockout effects.
 			FlickLockerStyle::PuckView(SurfaceZ, ArenaFramingScale, Camera->AspectRatio, TargetLocation, TargetRotation);
+			LockerZoom = FMath::FInterpTo(LockerZoom, LockerZoomTarget, DeltaSeconds, 14.f);
+			const FVector Pivot(0, 0, SurfaceZ + FlickLockerStyle::PuckFocusHeight * ArenaFramingScale);
+			TargetLocation = Pivot + (TargetLocation - Pivot) * LockerZoom;
 		}
 	}
 	float TargetFieldOfView = bMenuPresentation
@@ -464,6 +467,10 @@ void AFlickCameraPawn::ApplyArenaPostProcess()
 	Camera->PostProcessSettings.bOverride_ScreenSpaceReflectionQuality = bOneVsOneMenu;
 	Camera->PostProcessSettings.ScreenSpaceReflectionQuality = 75.f;
 	Camera->PostProcessSettings.bOverride_LumenReflectionQuality = bOneVsOneMenu;
+	// Reserve individual reflection rays for polished trim and glossy highlights.
+	// The broad maple surface can use Lumen's shared rough reflection lighting.
+	Camera->PostProcessSettings.bOverride_LumenMaxRoughnessToTraceReflections = bBobGrade;
+	Camera->PostProcessSettings.LumenMaxRoughnessToTraceReflections = .20f;
 	// Optional A/B controls; normal quality remains unchanged after comparison.
 	const bool bStableArena=bOneVsOneMenu&&FlickRenderStability::IsEnabled();
 	Camera->PostProcessSettings.LumenReflectionQuality = bStableArena?FlickRenderStability::ReflectionQuality():1.f;

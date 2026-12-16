@@ -22,7 +22,7 @@ for role, (rgb, metal, rough, emission) in json.loads((source/"surfaces.json").r
     mi = u.load_asset(destination+"/"+name) if library.does_asset_exist(destination+"/"+name) else assets.create_asset(name,destination,u.MaterialInstanceConstant,u.MaterialInstanceConstantFactoryNew())
     edit.set_material_instance_parent(mi,parent)
     edit.set_material_instance_vector_parameter_value(mi,"BaseColor",u.LinearColor(*rgb,1))
-    edit.set_material_instance_vector_parameter_value(mi,"LEDColor",u.LinearColor(1,.035,.002,1))
+    edit.set_material_instance_vector_parameter_value(mi,"LEDColor",u.LinearColor(1,.065,.003,1))
     for key,value in {"Metallic":metal,"Roughness":rough,"Emission":emission,"PuckEnvironmentResponse":.65,
                       "OpsFinish":float(finish.get(role,0)), "TurnedCrown":float(role=="ControlDeck"),
                       "Grain":.035 if metal>.3 else 0,"StudioReflection":{"ControlDeck":.02,"PolishedEdges":.48,"Housing":.12}.get(role,0)}.items():

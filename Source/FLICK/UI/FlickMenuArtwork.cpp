@@ -40,6 +40,7 @@ void SFlickMenuArtwork::Construct(const FArguments& Args)
 {
 	Artwork = Args._Artwork;
 	CutSize = Args._CutSize;
+	Selected = Args._Selected;
 	bShadeForText = Args._ShadeForText;
 	TextShadeStart = FMath::Clamp(Args._TextShadeStart,0.f,.95f);
 	EdgeFade = Args._EdgeFade;
@@ -47,8 +48,18 @@ void SFlickMenuArtwork::Construct(const FArguments& Args)
 	SetCanTick(true);
 }
 
-void SFlickMenuArtwork::Tick(const FGeometry&, double, float)
+void SFlickMenuArtwork::Tick(const FGeometry&, double, float Delta)
 {
+	if (Selected.IsSet())
+	{
+		const float Next = FMath::FInterpConstantTo(Focus, Selected.Get() ? 1.f : 0.f, Delta, 5.5f);
+		if (Next != Focus)
+		{
+			Focus = Next;
+			Invalidate(EInvalidateWidgetReason::Paint);
+		}
+		if (Brush.GetResourceObject()) return;
+	}
 	if (!Texture.IsValid())
 	{
 		const FString Name = FlickMenuArtwork::AssetName(Artwork);
@@ -63,8 +74,7 @@ void SFlickMenuArtwork::Tick(const FGeometry&, double, float)
 #endif
 	if (Texture.IsValid() && !Texture->GetResource()) return;
 	Brush.SetResourceObject(Texture.Get());
-	// Hidden pages don't load their illustrations. Visible images load once, with no recurring work.
-	SetCanTick(false);
+	SetCanTick(Selected.IsBound());
 	Invalidate(EInvalidateWidgetReason::Paint);
 }
 
@@ -89,6 +99,10 @@ int32 SFlickMenuArtwork::OnPaint(const FPaintArgs&, const FGeometry& Geometry, c
 		Min.X = (1 - Aspect / SourceAspect) * .5f;
 		Max.X = 1 - Min.X;
 	}
+	const float Ease = FMath::SmoothStep(0.f, 1.f, Focus);
+	const FVector2f ZoomInset = (Max - Min) * (.018f * Ease);
+	Min += ZoomInset;
+	Max -= ZoomInset;
 	// Rectangular Slate clipping cannot follow cut corners. Draw the texture on
 	// the actual eight-sided polygon, so no image can escape its card frame.
 	const float Cut = FMath::Clamp(CutSize, 0.0f, FMath::Min(Size.X, Size.Y) * .24f);
@@ -98,7 +112,8 @@ int32 SFlickMenuArtwork::OnPaint(const FPaintArgs&, const FGeometry& Geometry, c
 		CachedPolygonSize = Size;
 	}
 	const auto& Transform = Geometry.GetAccumulatedRenderTransform();
-	const FLinearColor Tint = Style.GetColorAndOpacityTint();
+	const float Gain = Selected.IsSet() ? .81f + .19f * Ease : 1.f;
+	const FLinearColor Tint = Style.GetColorAndOpacityTint() * FLinearColor(Gain, Gain, Gain, 1.f);
 	const ESlateDrawEffect Effect = bParentEnabled && IsEnabled() ? ESlateDrawEffect::None : ESlateDrawEffect::DisabledEffect;
 	auto& Vertices = PaintVertices;
 	auto& Indices = PaintIndices;
@@ -143,9 +158,9 @@ int32 SFlickMenuArtwork::OnPaint(const FPaintArgs&, const FGeometry& Geometry, c
 		const float Fraction = Y / Size.Y;
 		const float Alpha = FMath::GetMappedRangeValueClamped(FVector2f(TextShadeStart, 1.f), FVector2f(.01f, .96f), Fraction);
 		const float Caption = bOriginalShade ? FMath::SmoothStep(.28f,.68f,Fraction) : 0.f;
-		const FLinearColor Ink(.001f, .006f, .011f, Alpha);
-		const FColor Left = (Ink.CopyWithNewOpacity(FMath::Min(.97f, Alpha + Caption*.29f)) * Tint).ToFColor(true);
-		const FColor Right = (Ink.CopyWithNewOpacity(Alpha - Caption*.08f) * Tint).ToFColor(true);
+		const FLinearColor CaptionInk(.001f, .006f, .011f, Alpha);
+		const FColor Left = (CaptionInk.CopyWithNewOpacity(FMath::Min(.97f, Alpha + Caption*.29f)) * Tint).ToFColor(true);
+		const FColor Right = (CaptionInk.CopyWithNewOpacity(Alpha - Caption*.08f) * Tint).ToFColor(true);
 		Vertices.Add(FSlateVertex::Make(Transform, FVector2f(Inset, Y), FVector2f::ZeroVector, Left));
 		Vertices.Add(FSlateVertex::Make(Transform, FVector2f(Size.X - Inset, Y), FVector2f::ZeroVector, Right));
 		if (Row > 0)

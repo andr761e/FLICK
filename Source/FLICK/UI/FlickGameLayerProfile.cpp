@@ -2,6 +2,7 @@
 #include "Game/FlickProgressionSubsystem.h"
 #include "UI/FlickPlaylistWidgets.h"
 #include "UI/FlickProfileStyle.h"
+#include "Core/FlickChallengeCatalog.h"
 #include "UI/FlickProfileWidgets.h"
 
 namespace
@@ -177,8 +178,20 @@ TSharedRef<SWidget> SFlickGameLayer::BuildProfileOverview()
 			}
 			if (!I || (Order == 0 ? CareerStats(I).MatchesPlayed == 0 : I->GetRecentMatches().IsEmpty()))
 				return FText::FromString(TEXT("Your next match starts\nyour story."));
-			if (Order == 0) return FText::FromString(FString::Printf(TEXT("%d WINS  //  %d POINTS\nLifetime online totals."), CareerStats(I).Wins, CareerStats(I).Points));
-			return FText::FromString(TEXT("Your latest results,\nready to revisit."));
+			if (Order == 0)
+			{
+				const auto& Stats = CareerStats(I);
+				return FText::FromString(FString::Printf(TEXT("%d WINS  //  %.0f%% WIN RATE\n%d career points"),
+					Stats.Wins, 100.0 * Stats.Wins / FMath::Max(1, Stats.MatchesPlayed), Stats.Points));
+			}
+			const auto& Matches = I->GetRecentMatches();
+			FString Form;
+			for (int32 Index = 0; Index < FMath::Min(5,Matches.Num()); ++Index)
+			{
+				if (Index) Form += TEXT("   ");
+				Form += Matches[Index].bDraw ? TEXT("D") : Matches[Index].bWon ? TEXT("W") : TEXT("L");
+			}
+			return FText::FromString(Form + TEXT("\nLatest result first"));
 		};
 		Button->SetContent(SNew(SOverlay)
 			+ SOverlay::Slot()[SNew(SFlickAngularBorder).HomeSurface(true).RefinedSurface(true).CutSize(15).UseAccentForOutline(true).BorderWidth(.8f)
@@ -251,7 +264,19 @@ TSharedRef<SWidget> SFlickGameLayer::BuildProfileOverview()
 				[SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("YOUR RECORD. YOUR PROGRESS."))).Font(DisplayFont(38)).ColorAndOpacity(Paper)]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0,4,0,0)
-					[SNew(STextBlock).Text(FText::FromString(TEXT("Every shot leaves a mark. Where do you want to look?"))).Font(UiFont(13)).ColorAndOpacity(Muted)]]
+					[SNew(STextBlock).Text_Lambda([this]()
+					{
+						auto* Instance = PlayerController.IsValid() ? PlayerController->GetGameInstance() : nullptr;
+						auto* Career = Instance ? Instance->GetSubsystem<UFlickProgressionSubsystem>() : nullptr;
+						if (!Career) return FText::GetEmpty();
+						const auto Level = Career->GetLevel();
+						const auto Stats = Career->GetEligibleStats();
+						int32 Complete = 0;
+						for (const auto& Goal : FlickChallengeCatalog::Challenges)
+							Complete += FlickChallengeCatalog::GetProgress(Goal,Stats) >= Goal.Goal;
+						return FText::FromString(FString::Printf(TEXT("LEVEL %d    /    %d XP TO NEXT    //    %d KNOCKOUTS    //    %d OF %d CHALLENGES"),
+							Level.Number,Level.Required-Level.Progress,Stats.Knockouts,Complete,int32(UE_ARRAY_COUNT(FlickChallengeCatalog::Challenges))));
+					}).Font(UiFont(13)).ColorAndOpacity(Muted)]]
 				+ SVerticalBox::Slot().FillHeight(1)
 				[SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(FlickProfileStyle::IdentityWidth)[BuildProfileIdentityCard(true)]]
@@ -260,7 +285,7 @@ TSharedRef<SWidget> SFlickGameLayer::BuildProfileOverview()
 				[SNew(SButton).ButtonStyle(&TransparentButtonStyle).ContentPadding(0)
 				 .OnClicked_Lambda([this]() {SelectedProfileTab=EFlickProfileTab::SavedReplays;return FReply::Handled();})
 				 [SNew(SFlickAngularBorder).HomeSurface(true).BackgroundColor(Panel).AccentColor(Cyan).UseAccentForOutline(true).CutSize(10).Padding(14)
-				  [SNew(STextBlock).Text(FText::FromString(TEXT("SAVED REPLAYS  //  WATCH YOUR MATCHES FROM EVERY ANGLE"))).Font(DisplayFont(15)).ColorAndOpacity(Paper)]]]
+				  [SNew(STextBlock).Text(FText::FromString(TEXT("REPLAY THEATRE  //  SAVED MATCHES & CLIPS"))).Font(DisplayFont(15)).ColorAndOpacity(Paper)]]]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0,12,0,0)
 				[SNew(SBox).WidthOverride(180).HeightOverride(52).HAlign(HAlign_Left)[Back]]]];
 }

@@ -2,9 +2,48 @@
 #include "UI/FlickCosmeticWidgets.h"
 #include "UI/FlickLockerWidgets.h"
 
+void SFlickGameLayer::EquipCollection()
+{
+	if (!FlickCosmeticCatalog::IsPuckCategory(SelectedLockerCategory)) return;
+	const int32 Finish = GetSelectedCosmeticIndex(SelectedLockerCategory);
+	const double Now = FPlatformTime::Seconds();
+	if (!SelectedPuckSkins.ContainsByPredicate([Finish](int32 Skin) { return Skin != Finish; }))
+	{
+		ShowMenuNotice(TEXT("ALL NINE PUCKS ALREADY USE THIS FINISH"));
+		return;
+	}
+	if (Finish != PendingCollection || Now > CollectionConfirmUntil)
+	{
+		PendingCollection = Finish;
+		CollectionConfirmUntil = Now + 4.;
+		return;
+	}
+	PendingCollection = INDEX_NONE;
+	const FString Name = FlickCosmeticCatalog::GetItems(SelectedLockerCategory)[Finish];
+	for (int32 Category = FlickCosmeticCatalog::PuckCategoryStart; Category < FlickCosmeticCatalog::TrailCategory; ++Category)
+	{
+		const auto& Items = FlickCosmeticCatalog::GetItems(Category);
+		if (!Items.IsValidIndex(Finish) || Items[Finish] != Name)
+		{
+			ShowMenuNotice(TEXT("This finish is unavailable for some pucks."));
+			return;
+		}
+	}
+	for (int32 Slot = 0; Slot < SelectedPuckSkins.Num(); ++Slot)
+	{
+		SelectedPuckSkins[Slot] = Finish;
+		GConfig->SetInt(TEXT("FLICK.ProfileCosmetics"), *FlickCosmeticCatalog::GetConfigKey(FlickCosmeticCatalog::PuckCategoryStart + Slot), Finish, GGameUserSettingsIni);
+	}
+	GConfig->Flush(false, GGameUserSettingsIni);
+	if (PlayerController.IsValid()) PlayerController->SubmitLocalPuckSkins();
+	if (GameMode.IsValid()) GameMode->PlayMenuSound(false);
+	ShowMenuNotice(Name + TEXT("   /   COLLECTION EQUIPPED"));
+}
+
 void SFlickGameLayer::EquipLockerItem(const int32 Category, const int32 Index)
 {
 	if (Category < 0 || Category >= FlickCosmeticCatalog::CategoryCount || !FlickCosmeticCatalog::GetItems(Category).IsValidIndex(Index)) return;
+	PendingCollection = INDEX_NONE;
 	if (Category == 0) SelectedBannerStyle = Index;
 	else if (Category == 1) SelectedBannerTag = Index;
 	else if (Category == 2) SelectedAvatarBorder = Index;
@@ -26,6 +65,7 @@ TSharedRef<SWidget> SFlickGameLayer::BuildLockerCategory(const int32 Category)
 	TSharedRef<SButton> Button = SNew(SButton).Tag(FName(*FString::Printf(TEXT("LockerCategory%d"), Category)))
 		.ButtonStyle(&TransparentButtonStyle).ContentPadding(0).Cursor(EMouseCursor::Hand)
 		.OnClicked_Lambda([this, Category]() {
+			PendingCollection = INDEX_NONE;
 			SelectedLockerCategory = Category;
 			if (GameMode.IsValid() && SelectedProfileTab == EFlickProfileTab::Customization) GameMode->SetLockerPreview(Category);
 			return FReply::Handled();
@@ -90,6 +130,28 @@ TSharedRef<SWidget> SFlickGameLayer::BuildLockerPage(const TSharedRef<SWidget>& 
 			return FReply::Handled();
 		});
 	Back->SetContent(FlickPlaylistWidgets::BackContent(TWeakPtr<SButton>(Back)));
+	const auto Finish = [this, IsPuck]() { return IsPuck() ? GetSelectedCosmeticIndex(SelectedLockerCategory) : 0; };
+	const auto Strip = SNew(SHorizontalBox);
+	for (int32 Category = FlickCosmeticCatalog::PuckCategoryStart; Category < FlickCosmeticCatalog::TrailCategory; ++Category)
+	{
+		Strip->AddSlot().AutoWidth().Padding(2,0)
+		[SNew(SBox).WidthOverride(52).HeightOverride(52)
+			[SNew(SButton).ButtonStyle(&TransparentButtonStyle).ContentPadding(0)
+				.ToolTipText(FText::FromString(FlickCosmeticCatalog::GetCategoryName(Category)))
+				.OnClicked_Lambda([this, Category]()
+				{
+					PendingCollection = INDEX_NONE;
+					SelectedLockerCategory = Category;
+					return FReply::Handled();
+				})
+				[SNew(SOverlay)
+					+ SOverlay::Slot()[SNew(SFlickPuckThumbnail).View(EFlickPuckThumbnailView::Locker)
+						.Archetype(FlickCosmeticCatalog::GetPuckArchetype(Category)).Skin_Lambda(Finish)]
+					+ SOverlay::Slot().VAlign(VAlign_Bottom)[SNew(SBox).HeightOverride(3)
+						[SNew(SBorder).BorderImage(WhiteBrush()).BorderBackgroundColor_Lambda([this,Category,Finish]()
+						{ return GetSelectedCosmeticIndex(Category) == Finish() ? Cyan : Hairline; })]]
+				]]];
+	}
 	return SNew(SOverlay)
 		+ SOverlay::Slot()[SNew(FlickLockerWidgets::SReadabilityShade)]
 		+ SOverlay::Slot()
@@ -119,6 +181,7 @@ TSharedRef<SWidget> SFlickGameLayer::BuildLockerPage(const TSharedRef<SWidget>& 
 			[
 				SNew(SOverlay)
 				+ SOverlay::Slot()[SNew(SFlickPreviewDrag).Tag(TEXT("LockerPreviewDrag")).OnRotate(FOnFloatValueChanged::CreateLambda(Rotate))
+					.OnZoom_Lambda([this](float Steps) { if (GameMode.IsValid()) GameMode->ZoomLockerPreview(Steps); })
 					.Visibility_Lambda([IsPuck]() { return IsPuck() ? EVisibility::Visible : EVisibility::Collapsed; })]
 				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
 				[SNew(SBox).WidthOverride(340).HeightOverride(300).Visibility_Lambda([this]() { return SelectedLockerCategory < FlickCosmeticCatalog::PuckCategoryStart ? EVisibility::Visible : EVisibility::Collapsed; })
@@ -154,7 +217,7 @@ TSharedRef<SWidget> SFlickGameLayer::BuildLockerPage(const TSharedRef<SWidget>& 
 								+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 9, 0)
 								[SNew(FlickLockerWidgets::SCategoryGlyph).Category(FlickCosmeticCatalog::CategoryCount).Color(Muted)]
 								+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-								[SNew(STextBlock).Text(FText::FromString(TEXT("DRAG TO ROTATE"))).Font(DisplayFont(9)).ColorAndOpacity(Muted)]]]
+								[SNew(STextBlock).Text(FText::FromString(TEXT("DRAG TO ROTATE  /  SCROLL TO ZOOM"))).Font(DisplayFont(9)).ColorAndOpacity(Muted)]]]
 						+ SHorizontalBox::Slot().AutoWidth()[SNew(SButton).Tag(TEXT("LockerRotateNext")).ButtonStyle(&TransparentButtonStyle).ContentPadding(10).OnClicked_Lambda([Rotate]() { Rotate(20); return FReply::Handled(); })
 							[SNew(STextBlock).Text(FText::FromString(TEXT(">"))).Font(UiFont(16)).ColorAndOpacity(Paper)]]
 					]
@@ -170,6 +233,20 @@ TSharedRef<SWidget> SFlickGameLayer::BuildLockerPage(const TSharedRef<SWidget>& 
 			SNew(SBox).HeightOverride(54)
 			[SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(226)[Back]]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(18,0)
+				[SNew(SBox).Visibility_Lambda([IsPuck]() { return IsPuck() ? EVisibility::Visible : EVisibility::Collapsed; })[Strip]]
+				+ SHorizontalBox::Slot().AutoWidth()
+				[SNew(SButton).ButtonStyle(&CompactPrimaryButtonStyle).VAlign(VAlign_Center).ContentPadding(FMargin(12,4)).Visibility_Lambda([IsPuck]() { return IsPuck() ? EVisibility::Visible : EVisibility::Collapsed; })
+					.ToolTipText(FText::FromString(TEXT("Preview this finish across all nine types. Cyan marks equipped pieces. Confirm to replace every finish.")))
+					.OnClicked_Lambda([this]() { EquipCollection(); return FReply::Handled(); })
+					[SNew(STextBlock).Font(DisplayFont(12)).ColorAndOpacity(Paper).Text_Lambda([this,Finish]()
+					{
+						const int32 Index = Finish();
+						if (PendingCollection == Index && CollectionConfirmUntil >= FPlatformTime::Seconds()) return FText::FromString(TEXT("CONFIRM REPLACE ALL"));
+						int32 Count = 0;
+						for (const int32 Skin : SelectedPuckSkins) Count += Skin == Index;
+						return FText::FromString(FString::Printf(TEXT("EQUIP SET   /   %d OF %d"), Count, SelectedPuckSkins.Num()));
+					})]]
 				+ SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Right).VAlign(VAlign_Center)
 				[SNew(SFlickAngularBorder).HomeSurface(true).RefinedSurface(true).CutSize(10).UseAccentForOutline(true).AccentColor(Cyan.CopyWithNewOpacity(.42f)).BackgroundColor(Panel.CopyWithNewOpacity(.8f)).Padding(FMargin(22, 12))
 					[SNew(SHorizontalBox)

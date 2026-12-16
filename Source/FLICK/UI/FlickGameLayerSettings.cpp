@@ -1,3 +1,4 @@
+#include "Core/FlickRingSettings.h"
 #include "UI/FlickGameLayerPrivate.h"
 #include "Game/FlickGameUserSettings.h"
 #include "UI/FlickSettingsStyle.h"
@@ -61,6 +62,37 @@ TSharedRef<SWidget> SFlickGameLayer::BuildSettings()
 	const TSharedRef<SWidget> IndicatorSelector = MakeHoverSelector(PuckIndicatorOptions,
 		FlickVisualSettings::GetPuckIndicatorStyle, FlickVisualSettings::SetPuckIndicatorStyle,
 		[](int32 Style) { static const TCHAR* Labels[] = {TEXT("COLOUR RINGS"), TEXT("SOLID ALLY / DASHED FOE"), TEXT("PATTERNS + ALLY / FOE LABELS")}; return FText::FromString(Labels[FMath::Clamp(Style, 0, 2)]); });
+	const auto Profile = MakeShared<int32>(0);
+	const auto PlayerTabs = SNew(SHorizontalBox);
+	for (int32 Index = 0; Index < FlickRingSettings::PlayerCount; ++Index)
+	{
+		const FString Label = Index < 3 ? FString::Printf(TEXT("OPPONENT %d"),Index+1)
+			: FString::Printf(TEXT("TEAMMATE %d"),Index-2);
+		PlayerTabs->AddSlot().FillWidth(1).Padding(2,0)
+		[SNew(SButton).ButtonStyle(&CompactMenuButtonStyle).HAlign(HAlign_Center).ContentPadding(FMargin(4,10))
+			.OnClicked_Lambda([Profile,Index]() { *Profile = Index; return FReply::Handled(); })
+			[SNew(STextBlock).Font(UiFont(11,true)).Text(FText::FromString(Label))
+				.ColorAndOpacity_Lambda([Profile,Index]() { return *Profile == Index ? Brand : Paper; })]];
+	}
+	const auto RingOption = [this,Profile](bool bPattern)
+	{
+		const auto Cycle = [Profile,bPattern](int32 Step)
+		{
+			auto Style = FlickRingSettings::Get(*Profile);
+			int32& Value = bPattern ? Style.Pattern : Style.Width;
+			Value = (Value + Step + 4) % 4;
+			FlickRingSettings::Save(*Profile,Style);
+			return FReply::Handled();
+		};
+		return MakeCycleRow(bPattern ? TEXT("RING PATTERN") : TEXT("RING THICKNESS"),
+			TAttribute<FText>::CreateLambda([Profile,bPattern]()
+			{
+				static const TCHAR* Patterns[] = {TEXT("INHERIT"),TEXT("SOLID"),TEXT("DASHED"),TEXT("SHORT DASHES")};
+				static const TCHAR* Widths[] = {TEXT("STANDARD"),TEXT("THIN"),TEXT("WIDE"),TEXT("EXTRA WIDE")};
+				const auto Style = FlickRingSettings::Get(*Profile);
+				return FText::FromString(bPattern ? Patterns[Style.Pattern] : Widths[Style.Width]);
+			}), FOnClicked::CreateLambda([Cycle]() { return Cycle(-1); }), FOnClicked::CreateLambda([Cycle]() { return Cycle(1); }));
+	};
 	TSharedRef<SUniformGridPanel> OpponentColorGrid = SNew(SUniformGridPanel).SlotPadding(FMargin(3));
 	for (int32 Color = 0; Color < FlickVisualSettings::OpponentRingColorCount; ++Color)
 	{
@@ -68,18 +100,24 @@ TSharedRef<SWidget> SFlickGameLayer::BuildSettings()
 		[SNew(SBox).WidthOverride(30).HeightOverride(30)
 			[SNew(SButton).ButtonStyle(FCoreStyle::Get(), "NoBorder").ContentPadding(0)
 				.ToolTipText(FlickVisualSettings::GetOpponentRingColorName(Color))
-				.OnClicked_Lambda([Color]() { FlickVisualSettings::SetOpponentRingColor(Color); return FReply::Handled(); })
+				.OnClicked_Lambda([Profile,Color]() { auto Style = FlickRingSettings::Get(*Profile); Style.Color = Color; FlickRingSettings::Save(*Profile,Style); return FReply::Handled(); })
 				[SNew(SBorder).BorderImage(WhiteBrush()).Padding(2)
-					.BorderBackgroundColor_Lambda([Color]() { return FlickVisualSettings::GetOpponentRingColor() == Color ? FLinearColor::White : FLinearColor(.015f,.035f,.05f); })
+					.BorderBackgroundColor_Lambda([Profile,Color]() { return FlickRingSettings::Get(*Profile).Color == Color ? FLinearColor::White : FLinearColor(.015f,.035f,.05f); })
 					[SNew(SBorder).BorderImage(WhiteBrush()).Padding(0)
 						.BorderBackgroundColor(FlickVisualSettings::GetOpponentRingPaletteColor(Color))
-						[SNew(STextBlock).Text_Lambda([Color]() { return FlickVisualSettings::GetOpponentRingColor() == Color ? FText::FromString(TEXT("\u2713")) : FText::GetEmpty(); })
+						[SNew(STextBlock).Text_Lambda([Profile,Color]() { return FlickRingSettings::Get(*Profile).Color == Color ? FText::FromString(TEXT("\u2713")) : FText::GetEmpty(); })
 							.Font(UiFont(14,true)).Justification(ETextJustify::Center).ColorAndOpacity(FLinearColor::Black)]]]]];
 	}
 	const TSharedRef<SWidget> OpponentColorSelector = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()[OpponentColorGrid]
 		+ SVerticalBox::Slot().AutoHeight().Padding(3,3)[SNew(STextBlock)
-			.Text_Lambda([]() { return FlickVisualSettings::GetOpponentRingColorName(FlickVisualSettings::GetOpponentRingColor()); })
+			.Text_Lambda([Profile]()
+			{
+				const int32 Color = FlickRingSettings::Get(*Profile).Color;
+				if (Color >= 0) return FlickVisualSettings::GetOpponentRingColorName(Color);
+				return *Profile < 3 ? FlickVisualSettings::GetOpponentRingColorName(FlickVisualSettings::GetOpponentRingColor())
+					: FText::FromString(TEXT("TEAM COLOUR"));
+			})
 			.Font(UiFont(10)).ColorAndOpacity(Paper)];
 	if (CameraShakeOptions.IsEmpty())
 	{
@@ -155,9 +193,12 @@ TSharedRef<SWidget> SFlickGameLayer::BuildSettings()
 		static const TCHAR* Labels[] = {TEXT("LOW"), TEXT("MEDIUM"), TEXT("HIGH"), TEXT("EPIC")};
 		return FText::FromString(Level >= 0 && Level < 4 ? Labels[Level] : TEXT("CUSTOM"));
 	};
-	const auto AddQualityRow = [&GraphicsRows, QualityLabel, this](const TCHAR* Label, auto Getter, auto Setter)
+	const auto AddQualityRow = [&GraphicsRows, QualityLabel, this](const TCHAR* Label, auto Getter, auto Setter, const TCHAR* Help)
 	{
-		GraphicsRows->AddSlot().AutoHeight()[MakeCycleRow(Label,
+		// Remember the exact per-channel quality when the menu was constructed.
+		const auto* Initial = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+		const int32 Original = Initial ? (Initial->*Getter)() : INDEX_NONE;
+		const auto Row = MakeCycleRow(Label,
 			TAttribute<FText>::CreateLambda([Getter, QualityLabel]()
 			{
 				const UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
@@ -182,7 +223,32 @@ TSharedRef<SWidget> SFlickGameLayer::BuildSettings()
 					FlickVisualSettings::ApplySaved();
 				}
 				return FReply::Handled();
-			}))];
+			}));
+		Row->SetToolTipText(FText::FromString(Help));
+		GraphicsRows->AddSlot().AutoHeight()
+			[SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1)[Row]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6,0)
+				[SNew(SBox).WidthOverride(54).HeightOverride(34)
+					[SNew(SButton).ButtonStyle(&CompactMenuButtonStyle).ContentPadding(0).HAlign(HAlign_Center)
+						.ToolTipText(FText::FromString(TEXT("Restore the value from the start of this session")))
+						.IsEnabled_Lambda([Original,Getter]()
+						{
+							const auto* S = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+							return Original >= 0 && S && (S->*Getter)() != Original;
+						})
+						.OnClicked_Lambda([this,Original,Setter]()
+						{
+							if (auto* S = GEngine ? GEngine->GetGameUserSettings() : nullptr)
+							{
+								(S->*Setter)(Original);
+								S->ApplyNonResolutionSettings();
+								S->SaveSettings();
+								FlickVisualSettings::ApplySaved();
+								ShowMenuNotice(TEXT("QUALITY RESTORED   /   SESSION START"));
+							}
+							return FReply::Handled();
+						})[SNew(STextBlock).Font(UiFont(9,true)).ColorAndOpacity(Cyan).Text(FText::FromString(TEXT("UNDO")))]]]];
 	};
 	BasicGraphicsRows->AddSlot().AutoHeight()[MakeCycleRow(TEXT("OVERALL QUALITY"),
 		TAttribute<FText>::CreateLambda([QualityLabel]()
@@ -232,15 +298,15 @@ TSharedRef<SWidget> SFlickGameLayer::BuildSettings()
 		TAttribute<FText>::CreateLambda([]() { return FText::FromString(FlickVisualSettings::IsHardwareLumenEnabled() ? TEXT("ON") : TEXT("OFF")); }),
 		FOnClicked::CreateLambda([]() { FlickVisualSettings::SetHardwareLumenEnabled(false); return FReply::Handled(); }),
 		FOnClicked::CreateLambda([]() { FlickVisualSettings::SetHardwareLumenEnabled(true); return FReply::Handled(); }))];
-	AddQualityRow(TEXT("GLOBAL ILLUMINATION"), &UGameUserSettings::GetGlobalIlluminationQuality, &UGameUserSettings::SetGlobalIlluminationQuality);
-	AddQualityRow(TEXT("REFLECTIONS"), &UGameUserSettings::GetReflectionQuality, &UGameUserSettings::SetReflectionQuality);
-	AddQualityRow(TEXT("SHADOWS"), &UGameUserSettings::GetShadowQuality, &UGameUserSettings::SetShadowQuality);
-	AddQualityRow(TEXT("ANTI-ALIASING"), &UGameUserSettings::GetAntiAliasingQuality, &UGameUserSettings::SetAntiAliasingQuality);
-	AddQualityRow(TEXT("VIEW DISTANCE"), &UGameUserSettings::GetViewDistanceQuality, &UGameUserSettings::SetViewDistanceQuality);
-	AddQualityRow(TEXT("POST-PROCESSING"), &UGameUserSettings::GetPostProcessingQuality, &UGameUserSettings::SetPostProcessingQuality);
-	AddQualityRow(TEXT("VISUAL EFFECTS"), &UGameUserSettings::GetVisualEffectQuality, &UGameUserSettings::SetVisualEffectQuality);
-	AddQualityRow(TEXT("TEXTURES"), &UGameUserSettings::GetTextureQuality, &UGameUserSettings::SetTextureQuality);
-	AddQualityRow(TEXT("SHADING"), &UGameUserSettings::GetShadingQuality, &UGameUserSettings::SetShadingQuality);
+	AddQualityRow(TEXT("GLOBAL ILLUMINATION"), &UGameUserSettings::GetGlobalIlluminationQuality, &UGameUserSettings::SetGlobalIlluminationQuality, TEXT("Indirect lighting across the stadium. Higher settings can be costly on the GPU."));
+	AddQualityRow(TEXT("REFLECTIONS"), &UGameUserSettings::GetReflectionQuality, &UGameUserSettings::SetReflectionQuality, TEXT("Reflected lights on the arena floor and puck housings. Lower this first if GPU time is high."));
+	AddQualityRow(TEXT("SHADOWS"), &UGameUserSettings::GetShadowQuality, &UGameUserSettings::SetShadowQuality, TEXT("Shadow detail and distance. Lower settings can help in wide stadium views."));
+	AddQualityRow(TEXT("ANTI-ALIASING"), &UGameUserSettings::GetAntiAliasingQuality, &UGameUserSettings::SetAntiAliasingQuality, TEXT("Smooths fine lines and moving edges. Look at arena markings while rotating the camera."));
+	AddQualityRow(TEXT("VIEW DISTANCE"), &UGameUserSettings::GetViewDistanceQuality, &UGameUserSettings::SetViewDistanceQuality, TEXT("Controls how far away detail remains visible. Check the stadium from replay cameras."));
+	AddQualityRow(TEXT("POST-PROCESSING"), &UGameUserSettings::GetPostProcessingQuality, &UGameUserSettings::SetPostProcessingQuality, TEXT("Screen effects such as bloom and depth of field. Try lowering this if highlights distract you."));
+	AddQualityRow(TEXT("VISUAL EFFECTS"), &UGameUserSettings::GetVisualEffectQuality, &UGameUserSettings::SetVisualEffectQuality, TEXT("Particle and effect detail during impacts, knockouts and celebrations."));
+	AddQualityRow(TEXT("TEXTURES"), &UGameUserSettings::GetTextureQuality, &UGameUserSettings::SetTextureQuality, TEXT("Controls texture detail and video memory use. Reduce this if textures struggle to load."));
+	AddQualityRow(TEXT("SHADING"), &UGameUserSettings::GetShadingQuality, &UGameUserSettings::SetShadingQuality, TEXT("Material shading detail. Compare puck surfaces in the locker."));
 	const auto ResolutionLabel = [](const FIntPoint Resolution)
 	{
 		const float Aspect = Resolution.Y > 0 ? static_cast<float>(Resolution.X) / Resolution.Y : 16.0f / 9.0f;
@@ -443,9 +509,18 @@ TSharedRef<SWidget> SFlickGameLayer::BuildSettings()
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda([this]() { return SelectedSettingsTab == EFlickSettingsTab::Camera ? EVisibility::Visible : EVisibility::Collapsed; })[SectionHeading(TEXT("02"), TEXT("CAMERA"), TEXT("Adjust camera motion, orbit response, and free-camera control."))]]
 			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda([this]() { return SelectedSettingsTab == EFlickSettingsTab::Interface ? EVisibility::Visible : EVisibility::Collapsed; })[SectionHeading(TEXT("03"), TEXT("INTERFACE"), TEXT("Choose the guides and information shown during play."))]]
-			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda([this]() { return SelectedSettingsTab == EFlickSettingsTab::Interface ? EVisibility::Visible : EVisibility::Collapsed; })[MakeOptionRow(TEXT("OTHER PUCK INDICATORS"), IndicatorSelector)]]
+			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda([this]() { return SelectedSettingsTab == EFlickSettingsTab::Interface ? EVisibility::Visible : EVisibility::Collapsed; })[SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()[MakeOptionRow(TEXT("DEFAULT RINGS AND LABELS"), IndicatorSelector)]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0,8)[PlayerTabs]
+				+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Font(UiFont(10)).ColorAndOpacity(Muted)
+					.Text(FText::FromString(TEXT("Players follow team slot order. Teammates skip your own seat. Changes apply only to your view.")))]
+				+ SVerticalBox::Slot().AutoHeight()[RingOption(true)]
+				+ SVerticalBox::Slot().AutoHeight()[RingOption(false)]
+				+ SVerticalBox::Slot().AutoHeight()[SNew(SButton).ButtonStyle(&CompactMenuButtonStyle)
+					.OnClicked_Lambda([Profile]() { FlickRingSettings::Save(*Profile,{}); return FReply::Handled(); })
+					[SNew(STextBlock).Font(UiFont(10,true)).ColorAndOpacity(Cyan).Text(FText::FromString(TEXT("RESET SELECTED PLAYER")))]]]]
 			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda([this]() { return SelectedSettingsTab == EFlickSettingsTab::Interface ? EVisibility::Visible : EVisibility::Collapsed; })[SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(TEXT("OPPONENT RING COLOUR"))).Font(UiFont(11,true)).ColorAndOpacity(Paper)]
+				+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(TEXT("SELECTED PLAYER RING COLOUR"))).Font(UiFont(11,true)).ColorAndOpacity(Paper)]
 				+ SHorizontalBox::Slot().AutoWidth().Padding(0,5)[SNew(SBox).WidthOverride(230)[OpponentColorSelector]]]]
 			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda([this]() { return SelectedSettingsTab == EFlickSettingsTab::Interface ? EVisibility::Visible : EVisibility::Collapsed; })[MakeOptionRow(TEXT("PUCK HOVER TEXT SIZE"), HoverSizeSelector)]]
 			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda([this]() { return SelectedSettingsTab == EFlickSettingsTab::Interface ? EVisibility::Visible : EVisibility::Collapsed; })[MakeOptionRow(TEXT("PUCK HOVER INFORMATION"), HoverDetailSelector)]]
@@ -520,7 +595,11 @@ TSharedRef<SWidget> SFlickGameLayer::BuildSettings()
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 0.0f, 0.0f, 8.0f)
 					[SNew(STextBlock).Text(FText::FromString(TEXT("ADVANCED QUALITY"))).Font(UiFont(12, true)).ColorAndOpacity(Cyan)]
 					+ SVerticalBox::Slot().FillHeight(1.0f)
-					[SNew(SScrollBox) + SScrollBox::Slot()[GraphicsRows]]
+					[SNew(SScrollBox)
+						+ SScrollBox::Slot().Padding(0,0,0,10)
+						[SNew(STextBlock).AutoWrapText(true).Font(UiFont(11)).ColorAndOpacity(Muted)
+							.Text(FText::FromString(TEXT("For higher FPS, try lowering reflections and shadows first. Keep anti-aliasing up for steadier lines and puck edges.")))]
+						+ SScrollBox::Slot()[GraphicsRows]]
 				]
 			]
 		]

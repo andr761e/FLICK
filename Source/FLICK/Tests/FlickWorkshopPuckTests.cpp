@@ -130,21 +130,34 @@ bool FFlickMenuArenaTest::RunTest(const FString& Parameters)
 				TestFalse(TEXT("Menu never parents a dynamic material to another dynamic material"),
 					Dynamic->Parent && Dynamic->Parent->IsA<UMaterialInstanceDynamic>());
 			}
-			if (!Original || !MenuMaterial) continue;
+			// Dynamic instances lose the source name. Identify the slot on the mesh.
+			UMaterialInterface* Authored = Art->GetStaticMesh()->GetMaterial(Index);
+			if (!Original || !MenuMaterial || !Authored) continue;
 			float Emission = 0.0f;
-			Original->GetScalarParameterValue(FMaterialParameterInfo(TEXT("Emission")), Emission);
+			Authored->GetScalarParameterValue(FMaterialParameterInfo(TEXT("Emission")), Emission);
 			if (Emission > 0.1f)
 			{
 				float MenuEmission = 0.0f;
 				MenuMaterial->GetScalarParameterValue(FMaterialParameterInfo(TEXT("Emission")), MenuEmission);
-				TestEqual(TEXT("Menu increases authored arena LEDs"), MenuEmission, Emission * 4.0f);
+				if (Authored->GetName().Contains(TEXT("Team_Cyan")) || Authored->GetName().Contains(TEXT("Team_Orange")))
+				{
+					// The recessed lens pass dims the old ribbon before the concept boost.
+					float GameEmission = 0.f;
+					Original->GetScalarParameterValue(FMaterialParameterInfo(TEXT("Emission")), GameEmission);
+					TestEqual(TEXT("Recessed rim applies the boost once"), GameEmission, .35f * 4.f);
+					TestEqual(TEXT("Menu preserves the recessed rim"), MenuEmission, GameEmission);
+				}
+				else TestEqual(TEXT("Menu increases authored arena LEDs"), MenuEmission, Emission * 4.0f);
 				bCheckedLight = true;
 			}
-			if (Original->GetName().Contains(TEXT("Arena_Surface")))
+			if (Authored->GetName().Contains(TEXT("Arena_Surface")))
 			{
 				float Roughness = 0.0f;
 				MenuMaterial->GetScalarParameterValue(FMaterialParameterInfo(TEXT("Roughness")), Roughness);
-				TestEqual(TEXT("Menu deck has a restrained specular finish"), Roughness, Arena->OneVsOneMenuDeckRoughness);
+				float Guides = 0.f;
+				Original->GetScalarParameterValue(FMaterialParameterInfo(TEXT("DeckGuides")), Guides);
+				TestEqual(TEXT("Menu deck retains the integrated finish when present"), Roughness,
+					Guides > .5f ? Arena->OneVsOneDeckRoughness : Arena->OneVsOneMenuDeckRoughness);
 				bCheckedFloor = true;
 			}
 		}

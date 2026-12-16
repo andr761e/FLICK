@@ -961,10 +961,8 @@ void AFlickGameMode::UpdateBobPockets()
 			if (Distance < NearestPocket) { NearestPocket = Distance; AchievementPocket = I; }
 		}
 		AchievementTracker->BobPocket(Piece, AchievementPocket);
-		const FVector PocketLocation(
-			Piece->GetActorLocation().X,
-			Piece->GetActorLocation().Y,
-			ArenaSurfaceZ + 8.0f);
+		// Centre the existing cosmetic pulse on the well even after a glancing entry.
+		const FVector PocketLocation = BobArenaActor->GetPocketWorldLocation(AchievementPocket) + FVector(0,0,6);
 		if (Piece->IsBobStriker())
 		{
 			const bool bShooterPocketedOwnStriker = GetFlickGameState()

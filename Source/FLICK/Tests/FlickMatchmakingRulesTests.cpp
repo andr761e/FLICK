@@ -122,6 +122,18 @@ bool FFlickPrivateMatchSettingsTest::RunTest(const FString& Parameters)
 	FlickPrivateMatchRules::Normalize(Settings);
 	TestEqual(TEXT("BOB always uses one player per side"), Settings.PlayersPerTeam, 1);
 	TestEqual(TEXT("BOB needs two playing slots"), FlickPrivateMatchRules::GetRequiredPlayingSlots(Settings), 2);
+
+	// Local presets must include the non-default physics fields and kickoff.
+	FFlickPrivateMatchSettings Saved = Settings;
+	Saved.bSimultaneousKickoff = false;
+	FString Serialized;
+	const auto* Schema = FFlickPrivateMatchSettings::StaticStruct();
+	Schema->ExportText(Serialized, &Saved, &Saved, nullptr, PPF_None, nullptr);
+	FFlickPrivateMatchSettings Restored;
+	TestTrue(TEXT("Private rules deserialize"), Schema->ImportText(*Serialized, &Restored, nullptr, PPF_None, nullptr, TEXT("Preset1")) != nullptr);
+	FlickPrivateMatchRules::Normalize(Restored);
+	TestEqual(TEXT("Alternating kickoff is retained"), Restored.bSimultaneousKickoff, false);
+	TestTrue(TEXT("Every saved rule survives round trip"), Schema->CompareScriptStruct(&Saved, &Restored, PPF_None));
 	FlickPrivateMatchRules::CycleMode(Settings, 1);
 	TestEqual(TEXT("Cycling forward from BOB wraps to classic"), Settings.Variant, EFlickMatchVariant::Classic);
 	TestEqual(TEXT("Wrapped mode begins at 1v1"), Settings.PlayersPerTeam, 1);

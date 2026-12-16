@@ -113,10 +113,14 @@ TSharedRef<SWidget> SFlickGameLayer::BuildPostMatchOverlay()
  Menu->AddSlot().AutoHeight().Padding(0,0,0,12)
  [SNew(SBox).IsEnabled_Lambda([this]() {const auto* R=PlayerController.IsValid()?PlayerController->GetGameInstance()->GetSubsystem<UFlickReplaySubsystem>():nullptr;return R&&R->CanSave()&&!R->GetSaveName().TrimStartAndEnd().IsEmpty();})
   [SNew(SButton).ButtonStyle(&TransparentButtonStyle).ContentPadding(0)
-   .OnClicked_Lambda([this]() {if(PlayerController.IsValid()) if(auto* R=PlayerController->GetGameInstance()->GetSubsystem<UFlickReplaySubsystem>()) R->SaveCurrent();return FReply::Handled();})
+   .OnClicked_Lambda([this]() {if(PlayerController.IsValid()) if(auto* R=PlayerController->GetGameInstance()->GetSubsystem<UFlickReplaySubsystem>()) {
+     if(R->SaveCurrent()) ShowMenuNotice(TEXT("REPLAY SAVED   /   PROFILE   /   REPLAY THEATRE"));
+     else ShowMenuNotice(R->GetStatus());
+    }
+    return FReply::Handled();})
    [SNew(SFlickMainMenuFrame).HomePresentation(true).StartColor(Ink).EndColor(Ink).BorderColor(Cyan.CopyWithNewOpacity(.55f)).Padding(FMargin(16,12))
     [SNew(STextBlock).Text_Lambda([this]() {const auto* R=PlayerController.IsValid()?PlayerController->GetGameInstance()->GetSubsystem<UFlickReplaySubsystem>():nullptr;
-     return FText::FromString(R&&R->IsCurrentSaved()?TEXT("SAVED ✓"):R&&R->CanSave()?TEXT("SAVE REPLAY"):R&&R->IsRecordingMatch()?TEXT("FINALIZING REPLAY..."):TEXT("REPLAY UNAVAILABLE"));}).Font(UiFont(14,true)).ColorAndOpacity(Paper)]]]];
+     return FText::FromString(R&&R->IsCurrentSaved()?TEXT("REPLAY THEATRE  /  SAVED ✓"):R&&R->CanSave()?TEXT("SAVE REPLAY"):R&&R->IsRecordingMatch()?TEXT("FINALIZING REPLAY..."):TEXT("REPLAY UNAVAILABLE"));}).Font(UiFont(14,true)).ColorAndOpacity(Paper)]]]];
  Menu->AddSlot().AutoHeight()[Action(TEXT("EXIT TO MAIN MENU"), FOnClicked::CreateLambda([this]()
  {
   const auto* State = GetScoreboardGameState();
@@ -217,9 +221,21 @@ TSharedRef<SWidget> SFlickGameLayer::BuildPostMatchOverlay()
      [CenteredLine(TAttribute<FText>::CreateLambda([this, Slot]()
     {
      const auto* State = GetScoreboardGameState();
-     return FText::FromString(State && !State->bMatchEndedByForfeit && !State->bDecisiveShotSelfKnockout
+     if (!State) return FText::GetEmpty();
+     const auto* PlayerStats = State->FindPlayerMatchStats(State->WinnerTeam, Slot);
+     bool bTopScore = PlayerStats && PlayerStats->Score > 0 && State->PlayersPerTeam > 1;
+     for (const auto& Entry : State->PlayerMatchStats)
+      if (&Entry != PlayerStats && PlayerStats && Entry.Score >= PlayerStats->Score) bTopScore = false;
+     bool bLeader = PlayerStats && PlayerStats->Knockouts > 0 && State->PlayersPerTeam > 1;
+     for (int32 Other = 0; bLeader && Other < State->PlayersPerTeam; ++Other)
+     {
+      const auto* Rival = State->FindPlayerMatchStats(State->WinnerTeam, Other);
+      if (Other != Slot && Rival && Rival->Knockouts >= PlayerStats->Knockouts) bLeader = false;
+     }
+     return FText::FromString(!State->bMatchEndedByForfeit && !State->bDecisiveShotSelfKnockout
       && State->DecisiveShotTurn > 0 && State->DecisiveShotTeam == State->WinnerTeam
-      && State->DecisiveShotPlayerSlot == Slot ? TEXT("DECISIVE SHOT") : TEXT(""));
+      && State->DecisiveShotPlayerSlot == Slot ? (bTopScore ? TEXT("TOP SCORE  /  DECISIVE SHOT") : TEXT("DECISIVE SHOT"))
+      : bTopScore ? TEXT("MATCH TOP SCORE") : bLeader ? (State->ActiveMatchVariant == EFlickMatchVariant::Bob ? TEXT("MOST POCKETS") : TEXT("TEAM KO LEADER")) : TEXT(""));
     }), 11, Brand)]]
    ]]];
  }

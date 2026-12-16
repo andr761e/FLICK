@@ -2,6 +2,7 @@
 #include "Game/FlickGameModePrivate.h"
 #include "Core/FlickLineupRules.h"
 #include "Core/FlickCosmeticCatalog.h"
+#include "Components/StaticMeshComponent.h"
 
 using namespace FlickGameModePrivate;
 
@@ -860,6 +861,11 @@ void AFlickGameMode::SetLockerPreview(const int32 Category)
 		const bool bEffectChanged = SelectedEffectIndex >= 0 && SelectedEffectIndex < 3
 			&& Pieces[0]->GetPuckEffect(SelectedEffectIndex) != Effects[SelectedEffectIndex];
 		Pieces[0]->SetPuckSkin(Skins[static_cast<int32>(Pieces[0]->GetArchetype())]);
+		// M_RetroArcadeSurface reads slot zero only on the locker preview mesh.
+		// Game and replay pieces retain the default zero, including on shared materials.
+		if (auto* Display = Pieces[0]->GetPresentationMesh())
+			Display->SetCustomPrimitiveDataFloat(0, FlickCosmeticCatalog::IsPuckCategory(Category)
+				&& Pieces[0]->GetPuckSkin() == FlickCosmeticCatalog::RetroArcadeSkin ? 1.f : 0.f);
 		Pieces[0]->SetPuckEffects(Effects);
 		if (bEffectChanged && !bCategoryChanged)
 		{
@@ -884,6 +890,11 @@ void AFlickGameMode::SetLockerPreview(const int32 Category)
 	if (CameraPawn) CameraPawn->SetLockerPreviewMode(Category == FlickCosmeticCatalog::KnockoutCategory ? 2
 		: Category == FlickCosmeticCatalog::TrailCategory ? 3 : Category == FlickCosmeticCatalog::SpawnCategory ? 4 : 1);
 	if (bCategoryChanged) SetCameraForFrontend();
+}
+
+void AFlickGameMode::ZoomLockerPreview(float Steps)
+{
+	if (CameraPawn) CameraPawn->ZoomLockerPreview(Steps);
 }
 
 void AFlickGameMode::RotateLockerPreview(const float DeltaDegrees)

@@ -21,25 +21,25 @@ STADIUM = "/Game/BOB/Stadium"
 # finish type, detail, normal strength. Values are linear, not sRGB swatches.
 ARENA_SPECS = {
     "01_BOB_Surface": ((.68, .465, .25), .00, .225, .56, .00, .065, 1, .95, .53),
-    "02_BOB_Wood": ((.104, .037, .014), .00, .25, .53, .00, .065, 2, .95, .70),
+    "02_BOB_Wood": ((.105, .030, .010), .00, .235, .53, .00, .052, 2, .95, .55),
     "03_BOB_InnerWall": ((.20, .087, .029), .00, .26, .52, .00, .045, 2, .76, .52),
     "04_BOB_Red": ((.13, .002, .004), .00, .35, .48, .00, .004, 0, .15, .00),
-    "05_BOB_PocketRed": ((.48, .004, .012), .06, .27, .48, .22, .004, 0, .10, .00),
-    "06_BOB_PocketVoid": ((.003, .002, .003), .00, .70, .28, .00, .002, 0, .10, .00),
-    "07_BOB_Silver": ((.28, .17, .075), .88, .25, .52, .00, .016, 4, .65, .35),
+    "05_BOB_PocketRed": ((.28, .009, .008), .32, .245, .48, .10, .004, 5, .10, .00),
+    "06_BOB_PocketVoid": ((.028, .021, .017), .26, .46, .32, .00, .002, 5, .10, .00),
+    "07_BOB_Silver": ((.425, .234, .084), .88, .22, .52, .00, .016, 4, .65, .35),
     "08_BOB_DarkMetal": ((.022, .025, .029), .72, .29, .50, .00, .014, 4, .40, .30),
-    "09_BOB_PocketBottom": ((.016, .0015, .003), .00, .60, .32, .00, .003, 0, .10, .00),
+    "09_BOB_PocketBottom": ((.004, .002, .002), .00, .67, .27, .00, .003, 0, .10, .00),
 }
 STADIUM_SPECS = {
-    "01_Foundry_Black": ((.020, .023, .028), .42, .35, .48, .00, .018, 4, .45, .35),
-    "02_Blue_Steel": ((.028, .047, .065), .74, .29, .50, .00, .016, 4, .55, .35),
-    "03_Gunmetal": ((.13, .14, .145), .83, .26, .50, .00, .014, 4, .55, .35),
+    "01_Foundry_Black": ((.020, .023, .028), .42, .35, .48, .12, .018, 4, .45, .35),
+    "02_Blue_Steel": ((.024, .053, .088), .64, .32, .50, .21, .016, 4, .55, .35),
+    "03_Gunmetal": ((.13, .14, .145), .83, .26, .50, .12, .014, 4, .55, .35),
     "04_Smoked_Concrete": ((.037, .044, .052), .04, .40, .48, .00, .060, 3, .90, .80),
     "05_Aged_Brass": ((.54, .305, .092), .86, .23, .50, .00, .016, 4, .65, .35),
-    "06_Warm_Pocket_Light": ((1.0, .53, .20), .00, .23, .50, 4.0, .000, 0, .00, .00),
+    "06_Warm_Pocket_Light": ((1.0, .46, .135), .00, .23, .50, 2.4, .000, 0, .00, .00),
     "07_Cyan_Score_Light": ((.035, .68, 1.0), .00, .23, .50, 4.5, .000, 0, .00, .00),
     "08_Orange_Score_Light": ((1.0, .27, .035), .00, .23, .50, 4.5, .000, 0, .00, .00),
-    "09_Light_Composite": ((.040, .043, .046), .08, .44, .48, .00, .045, 3, .95, .85),
+    "09_Light_Composite": ((.022, .035, .047), .35, .32, .48, .00, .038, 3, .68, .45),
 }
 GROUPS = (
     (ARENA, "M_BobArena_Premium", ARENA_SPECS),
@@ -101,11 +101,12 @@ if (Type>.5 && Type<2.5) {
  float grainCoord=q.y*4.5+warp*2.;
  float fine=sin(grainCoord)*exp2(-2.*abs(fwidth(grainCoord)));
  float longGrain=f.noise(float2(q.x*.003,q.y*.065))-.5;
- float woodContrast=Type<1.5 ? .25 : .85;
+ float woodContrast=Type<1.5 ? .29 : .78;
+ float figure=f.noise(float2(q.x*.0025,q.y*.012+warp*.13))-.5;
  float filament=(f.noise(float2(q.x*.026,q.y*.68+warp))-.5)
     *exp2(-footprint*footprint*.40);
  shade=woodContrast*(fibres*.80+longGrain*.20)+fine*(Type<1.5 ? .010 : .021)
-    +filament*(Type<1.5 ? .095 : .14);
+    +filament*(Type<1.5 ? .085 : .14)+figure*(Type<1.5 ? .07 : .15);
  wear=fibres*.65+longGrain*.35;
 } else if (Type>2.5 && Type<3.5) {
  // Sealed fine-grain charcoal stone: mostly roughness variation, not strongly
@@ -139,6 +140,8 @@ if (Type>.5 && Type<1.5) {
  float trim=max(border,lip);
  color=lerp(color,float3(.135,.049,.017)*(1.+shade),trim);
  color=lerp(color,float3(.66,.36,.105),bead);
+ float collar=saturate((mouth-2.)/pocketPixel+.5)-saturate((mouth-3.5)/pocketPixel+.5);
+ color=lerp(color,float3(.52,.265,.075),collar);
  roughness=lerp(roughness,.18,trim);
 }
 if (Type>1.5 && Type<2.5) {
@@ -147,6 +150,24 @@ if (Type>1.5 && Type<2.5) {
  float crown=1.-smoothstep(5.,17.,radius);
  color*=1.+.32*crown;
  roughness-=.035*crown;
+ // Paired recessed brass fixings in the rail cap, away from the shooting bed.
+ float2 uv=float2(min(abs(Board.x),abs(Board.y)),side);
+ float bolt=length(float2(min(abs(uv.x-205.),abs(uv.x-555.)),uv.y-636.));
+ float px=max(fwidth(bolt),.12);
+ float seat=saturate((4.3-bolt)/px+.5)*smoothstep(.85,.99,n.z);
+ float head=saturate((3.3-bolt)/px+.5);
+ float key=saturate((1.45-bolt)/px+.5);
+ color=lerp(color,float3(.014,.008,.004)+float3(.46,.238,.066)*(head-key),seat);
+ roughness=lerp(roughness,.21,seat);
+}
+if (Type>4.5) {
+ float depth=max(250.-Board.z,0.);
+ float rim=length(abs(Board.xy)-470.);
+ float aa=max(fwidth(rim),.2);
+ float brass=saturate((rim-67.)/aa+.5)*smoothstep(.65,.97,n.z);
+ color=lerp(color,float3(.46,.22,.059),brass);
+ color*=.09+.91*exp2(-depth*.14);
+ roughness=lerp(roughness,.63,saturate(depth/30.));
 }
 return float4(color,roughness);
 """

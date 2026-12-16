@@ -11,6 +11,9 @@ import unreal as u
 root = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 optics = runpy.run_path(str(root / 'Tools/PuckOptics.py'))
 settings = json.loads((root / 'AssetDevelopment/Pucks/finish.json').read_text())['roles']
+# Preserve the in-game glare limits under moving softboxes. The fixed camera
+# portrait studio can use the more reflective glass values from finish.json.
+settings['Core'].update(roughness=.41, specular=.035)
 folder = '/Game/TestArena/Pucks/PrototypeStandard'
 material = u.load_asset(folder + '/M_BlueStandardSurface')
 assert isinstance(material, u.Material), 'Existing production puck parent missing'
@@ -149,14 +152,15 @@ float r = length(P.xy);
 float d = P.z > 5. ? (r-38.85)/2.35 : (P.z+7.1)/.85;
 float width = fwidth(d);
 float invVariance = rcp(1.+.5*width*width);
-float core = exp(-d*d*3.*invVariance)*sqrt(invVariance);
+float core = exp(-d*d*2.35*invVariance)*sqrt(invVariance);
 float window = Lens * step(32.,r);
 float3 tint = pow(max(Team.rgb,0.),HuePurity);
-float3 glass = lerp(tint,1.,.26*core*window);
-float energy = lerp(1.,transmission,Lens)*lerp(1.,.43+1.18*core,window);
+float3 glass = lerp(tint,1.,.19*core*window);
+float energy = lerp(1.,transmission,Lens)*lerp(1.,.49+1.01*core,window);
 float bevel = pow(1.-facing,3.) * Housing;
 return glass * Emission * energy + Base.rgb * SurfaceLift
-    + float3(.075,.105,.15)*bevel;
+    + float3(.064,.087,.11)*bevel
+    + float3(.021,.028,.034) * Housing * smoothstep(4.,7.,P.z) * exp(-abs(r-24.8)*1.13);
 ''')
 inputs = []
 for name in ['Team', 'Emission', 'Base', 'SurfaceLift', 'HuePurity', 'Lens', 'N', 'V', 'P', 'Housing']:
@@ -190,6 +194,7 @@ for role, name in assets.items():
     # The dark face is a satin-coated insert, not the polished silver crown.
     # A separate dielectric F0 prevents a grazing softbox from bleaching it.
     for key, value in [('Metallic', spec['metallic']), ('Roughness', spec['roughness']),
+                       ('PuckEnvironmentResponse', {'Crown':.20, 'Edges':.19, 'Housing':.16}.get(role,.12)),
                        ('TurnedCrown', float(role == 'Crown')), ('HousingEdge', float(role == 'Housing')),
                        ('Specular', spec.get('specular', .5)),
                        ('Anisotropy', spec['anisotropy']), ('FinishColorScale', spec['color_scale']),

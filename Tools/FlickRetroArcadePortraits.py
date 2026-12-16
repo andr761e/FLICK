@@ -7,7 +7,47 @@ from FlickPuckPortraitViews import apply_view,VIEWS
 
 NAMES=('Standard','Heavy','Striker','Grippy','Slider','Blocker','Compact','Bouncer','Toppler')
 
+def matrix_windows(puck):
+    # Use the same class-independent coordinates as M_RetroArcadeSurface.
+    for role in ('Cyan','Magenta'):
+        mat=puck.data.materials['RetroArcade_'+role]
+        nodes,wire=mat.node_tree.nodes,mat.node_tree.links.new
+        def math(op,a,b=0):
+            node=nodes.new('ShaderNodeMath');node.operation=op
+            for socket,value in zip(node.inputs,(a,b)):
+                if isinstance(value,(int,float)):socket.default_value=value
+                else:wire(value,socket)
+            return node.outputs[0]
+        uv=nodes.new('ShaderNodeUVMap');uv.uv_map='ArcadePositionXY'
+        sep=nodes.new('ShaderNodeSeparateXYZ');wire(uv.outputs[0],sep.inputs[0])
+        x,y=sep.outputs[0],sep.outputs[1]
+        r=math('SQRT',math('ADD',math('MULTIPLY',x,x),math('MULTIPLY',y,y)))
+        panel=math('MULTIPLY',math('GREATER_THAN',r,30),math('LESS_THAN',r,37.5))
+        angle=math('ARCTAN2',y,x)
+        def dots(coord,width):
+            return math('LESS_THAN',math('ABSOLUTE',math('SUBTRACT',math('FRACT',coord),.5)),width)
+        grid=math('MULTIPLY',dots(math('MULTIPLY',angle,30.55775),.38),
+                  dots(math('MULTIPLY',math('SUBTRACT',r,30.3),.88235),.245))
+        shader=nodes.get('Principled BSDF')
+        for key,level in [('Base Color',(.004,.012,.021,1)),('Emission Strength',None)]:
+            socket=shader.inputs[key]
+            mix=nodes.new('ShaderNodeMixRGB')
+            wire(panel,mix.inputs[0])
+            if socket.links:wire(socket.links[0].from_socket,mix.inputs[1])
+            else:mix.inputs[1].default_value=socket.default_value
+            if level:mix.inputs[2].default_value=level
+            else:wire(math('ADD',.055,math('MULTIPLY',grid,1.65)),mix.inputs[2])
+            wire(mix.outputs[0],socket)
+
 def render_portraits(scene,puck,project,name):
+    matrix_windows(puck)
+    prefs=bpy.context.preferences.addons['cycles'].preferences
+    prefs.compute_device_type='OPTIX';prefs.get_devices()
+    if any(d.type=='OPTIX' for d in prefs.devices):
+        for d in prefs.devices:d.use=d.type=='OPTIX'
+        scene.cycles.device='GPU';scene.cycles.denoiser='OPTIX'
+    scene.render.use_persistent_data=True
+    scene.cycles.use_denoising=True
     camera=scene.camera
     floor=bpy.data.objects['Studio floor, not exported']
     floor_shader=floor.data.materials[0].node_tree.nodes.get('Principled BSDF')
@@ -23,7 +63,7 @@ def render_portraits(scene,puck,project,name):
     for view in VIEWS:
         spec=apply_view(scene,camera,view)
         floor.hide_render=spec['transparent']
-        scene.cycles.samples=128 if view in ['Hero','ProfileCutout'] else 96 if view!='Original' else 48
+        scene.cycles.samples=32
         output=project/'AssetDevelopment/UI/PuckThumbnails'
         if view!='Original':output/=view
         output.mkdir(parents=True,exist_ok=True)

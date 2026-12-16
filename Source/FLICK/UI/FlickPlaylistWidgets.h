@@ -149,7 +149,7 @@ namespace FlickPlaylistWidgets
 				SNew(SOverlay)
 				+ SOverlay::Slot().HAlign(ArtworkWidth > 0 ? HAlign_Right : HAlign_Fill)
 				[SNew(SBox).WidthOverride(ArtworkWidth > 0 ? FOptionalSize(ArtworkWidth) : FOptionalSize())
-					[SNew(SFlickMenuArtwork).Artwork(Artwork).CutSize(10.5f).ShadeForText(true)]]
+					[SNew(SFlickMenuArtwork).Artwork(Artwork).Selected(Active).CutSize(10.5f).ShadeForText(true)]]
 				+ SOverlay::Slot().VAlign(VAlign_Bottom).Padding(22, 16)[Content]
 				+ SOverlay::Slot()[SNew(SSelectionEdge).Active(Active)]
 			];

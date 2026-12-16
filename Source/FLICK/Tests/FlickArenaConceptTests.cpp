@@ -1,5 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Arena/FlickTestArena.h"
+#include "Game/FlickGameState.h"
+#include "Components/TextRenderComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/FlickModeRules.h"
@@ -238,6 +240,34 @@ bool FFlickArenaConceptTest::RunTest(const FString& Parameters)
 		Arena->EndReplayPresentation();
 		Arena->SetRole(ROLE_Authority);
 		Arena->ResetMechanisms();
+	}
+	TestEqual(TEXT("Layout changes reuse four boards"), Arena->GalleryBoards.Num(), 4);
+	auto* State = World->SpawnActor<AFlickGameState>();
+	World->SetGameState(State);
+	if (State && Arena->GalleryBoards.Num() == 4)
+	{
+		Arena->SetMenuPresentationEnabled(false);
+		State->MatchPhase = EFlickMatchPhase::Aiming;
+		State->RoundNumber = 3;
+		State->Player1RoundsWon = 2;
+		State->RoundsToWin = 3;
+		Arena->UpdateGallery(.1f);
+		TestTrue(TEXT("Boards show match point"), Arena->GalleryCaption.Contains(TEXT("MATCH POINT")));
+		State->InitializePlayerMatchStats(1);
+		State->RecordPlayerKnockout(EFlickTeam::Player2, 0);
+		Arena->UpdateGallery(.1f);
+		TestTrue(TEXT("Orange KO on wall"), Arena->GalleryCaption.Contains(TEXT("ORANGE KNOCKOUT")));
+		Arena->UpdateGallery(1.f);
+		TestTrue(TEXT("Event clears automatically"), Arena->GalleryCaption.Contains(TEXT("ROUND 03")));
+		State->WinnerTeam = EFlickTeam::Player1;
+		State->bSeriesComplete = true;
+		State->Player1RoundsWon = 3;
+		Arena->UpdateGallery(.1f);
+		TestTrue(TEXT("Victory appears on wall"), Arena->GalleryCaption.Contains(TEXT("BLUE WINS")));
+		Arena->BeginReplayPresentation();
+		Arena->UpdateGallery(.1f);
+		TestEqual(TEXT("Replay hides live match results"), Arena->GalleryCaption, FString(TEXT("FLICK\nKNOCKOUT")));
+		Arena->EndReplayPresentation();
 	}
 	World->DestroyWorld(false);
 	GEngine->DestroyWorldContext(World);

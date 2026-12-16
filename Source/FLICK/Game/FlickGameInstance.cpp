@@ -433,6 +433,17 @@ void UFlickGameInstance::PrepareTravelPresentation(const FString& StatusText)
 	{
 		return;
 	}
+	// Resolve the tip on the game thread before MoviePlayer takes over.
+	static const TCHAR* Tips[] = {
+		TEXT("Save a replay from the match summary. Trim it later in Replay Theatre."),
+		TEXT("In the locker, drag a puck to rotate it and scroll to inspect its finish."),
+		TEXT("Hover over a lineup replacement to compare it with the current puck."),
+		TEXT("Save your favourite private rules in one of two preset slots."),
+		TEXT("Clips keep every camera angle, including free camera.")
+	};
+	static int32 NextTip = 0;
+	const FText Tip = FText::FromString(Tips[NextTip]);
+	NextTip = (NextTip + 1) % UE_ARRAY_COUNT(Tips);
 	FSlateFontInfo StatusFont = FCoreStyle::GetDefaultFontStyle("Bold", 18);
 	StatusFont.LetterSpacing = 180;
 	FLoadingScreenAttributes LoadingScreen;
@@ -462,7 +473,10 @@ void UFlickGameInstance::PrepareTravelPresentation(const FString& StatusText)
 				.Font(StatusFont)
 				.ColorAndOpacity(FLinearColor(0.0f, 0.82f, 1.0f, 1.0f))
 			]
-		];
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(28,0,28,54)
+		[SNew(STextBlock).Text(Tip).Font(FCoreStyle::GetDefaultFontStyle("Regular",14))
+			.AutoWrapText(true).Justification(ETextJustify::Center).ColorAndOpacity(FLinearColor(.68f,.82f,.9f))];
 	GetMoviePlayer()->SetupLoadingScreen(LoadingScreen);
 	bStartupLoadingScreenConfigured = GetMoviePlayer()->PlayMovie();
 }

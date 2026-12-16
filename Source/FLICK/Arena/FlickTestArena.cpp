@@ -3,6 +3,7 @@
 #include "Engine/StaticMesh.h"
 
 #include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Core/FlickArenaControlRules.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -1153,6 +1154,8 @@ void AFlickTestArena::ApplyTestLayout()
 	// workshop arena. Uniform scaling keeps every surrounding detail aligned if
 	// the Test arena radius is tuned later, while its components remain visual-only.
 	const float StadiumScale = ArenaRadius / 650.0f;
+	if (bUsingStadiumAssets && GalleryBoards.IsEmpty() && GetNetMode() != NM_DedicatedServer)
+		CreateGallery(ConceptSocketMetal->GetStaticMesh());
 	// Retain the spectator design, but leave stadium seating empty for now.
 	StadiumCrowd->Configure(false, StadiumScale, SurfaceZ, false);
 	for (UStaticMeshComponent* StadiumComponent : {
@@ -1254,6 +1257,15 @@ void AFlickTestArena::ApplyTestLayout()
 		if (bUsingWorkshopAssets)
 		{
 			PlaceWorkshopTraceBetween(SignalTraceMeshes[Index], TraceStart, TraceEnd, SwitchSurfaceZ);
+			if (TraceMaterials.IsValidIndex(Index) && TraceMaterials[Index])
+			{
+				// Project world XY onto the authored trace, from switch (0) to gate (1).
+				const FTransform Transform = SignalTraceMeshes[Index]->GetComponentTransform();
+				const FVector2D Axis(Transform.TransformVector(FVector(100., 0., 0.)));
+				const FVector2D Gradient = Axis / FMath::Max(1., Axis.SizeSquared());
+				TraceMaterials[Index]->SetVectorParameterValue(TEXT("SignalAxis"),
+					FLinearColor(Gradient.X, Gradient.Y, -FVector2D::DotProduct(Gradient, FVector2D(Transform.GetLocation()))));
+			}
 		}
 		else
 		{
@@ -1301,6 +1313,8 @@ void AFlickTestArena::CreateRuntimeMaterials()
 	{
 		AccentMaterials.Reserve(MaxMechanismCount);
 		DividerMaterials.Reserve(MaxMechanismCount);
+		auto* TraceParent = bUsingWorkshopAssets ? LoadObject<UMaterialInterface>(nullptr,
+			TEXT("/Game/TestArena/Arena/M_ArchitecturalMetal.M_ArchitecturalMetal")) : nullptr;
 		for (int32 Index = 0; Index < MaxMechanismCount; ++Index)
 		{
 			UMaterialInstanceDynamic* Accent = bUsingWorkshopAssets
@@ -1310,9 +1324,14 @@ void AFlickTestArena::CreateRuntimeMaterials()
 			DotMaterials.Add(bUsingWorkshopAssets
 				? CreateAccentMaterial(ZoneDotMeshes[Index])
 				: ZoneDotMeshes[Index]->CreateAndSetMaterialInstanceDynamic(0));
-			TraceMaterials.Add(bUsingWorkshopAssets
-				? CreateAccentMaterial(SignalTraceMeshes[Index])
-				: SignalTraceMeshes[Index]->CreateAndSetMaterialInstanceDynamic(0));
+			auto* Trace = SignalTraceMeshes[Index].Get();
+			auto* Signal = TraceParent ? UMaterialInstanceDynamic::Create(TraceParent, this) : nullptr;
+			if (Signal)
+			{
+				Signal->CopyMaterialUniformParameters(Trace->GetMaterial(GetAccentMaterialIndex(Trace)));
+				SetAccentMaterial(Trace, Signal);
+			}
+			TraceMaterials.Add(Signal ? Signal : CreateAccentMaterial(Trace));
 			if (!bUsingWorkshopAssets)
 			{
 				DividerCapMeshes[Index]->SetMaterial(0, Accent);
@@ -1403,13 +1422,13 @@ void AFlickTestArena::ApplyMechanismState(const bool bSnap)
 		SetMaterialColor(DotMaterials.IsValidIndex(Index) ? DotMaterials[Index] : nullptr,
 			bPending ? FLinearColor(0.95f, 0.96f, 0.87f, 1.0f) : BaseColor, 0.72f);
 		SetMaterialColor(TraceMaterials.IsValidIndex(Index) ? TraceMaterials[Index] : nullptr,
-			FLinearColor(BaseColor.R, BaseColor.G, BaseColor.B, 1.0f) * (bPending ? 0.65f : bRaised ? 0.4f : 0.18f), 0.9f);
+			FLinearColor(BaseColor.R, BaseColor.G, BaseColor.B, 1.0f) * (bPending ? 0.8f : bRaised ? 0.52f : 0.23f), 0.37f);
 		if (bUsingWorkshopAssets)
 		{
 			// The lens and matching socket share a material. A queued gate draws
 			// the eye at both ends of the trace.
 			if (AccentMaterials.IsValidIndex(Index) && AccentMaterials[Index])
-				AccentMaterials[Index]->SetScalarParameterValue(TEXT("Emission"), bPending ? 2.0f : bRaised ? 1.25f : .70f);
+				AccentMaterials[Index]->SetScalarParameterValue(TEXT("Emission"), bPending ? 2.0f : bRaised ? 1.25f : .46f);
 			if (DotMaterials.IsValidIndex(Index) && DotMaterials[Index])
 				DotMaterials[Index]->SetScalarParameterValue(TEXT("Emission"), bPending ? 1.8f : 1.1f);
 		}
@@ -1429,6 +1448,7 @@ bool AFlickTestArena::HasMovingDividers() const
 void AFlickTestArena::Tick(const float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	UpdateGallery(DeltaSeconds);
 	// Physics remains server-authoritative; clients predict only the moving divider's presentation.
 	if (!HasAuthority() && !bReplayPresentationActive && !GetWorld()->IsPlayingReplay())
 	{
@@ -1454,6 +1474,15 @@ void AFlickTestArena::UpdateDividerTransforms()
 	{
 		if (!DividerCenters.IsValidIndex(Index) || !DividerLiftFractions.IsValidIndex(Index)) continue;
 		const float Lift = DividerLiftFractions[Index];
+		// Follow recorded lift so the light also pauses and seeks with replay footage.
+		if (bUsingWorkshopAssets && TraceMaterials.IsValidIndex(Index) && TraceMaterials[Index])
+		{
+			const float Travel = IsDividerRaised(Index) ? Lift : 1.f - Lift;
+			TraceMaterials[Index]->SetScalarParameterValue(TEXT("SignalTravel"),
+				Travel > 0.f && Travel < 1.f ? Travel * 1.5f - .25f : -1.f);
+			if (DividerMaterials.IsValidIndex(Index) && DividerMaterials[Index])
+				DividerMaterials[Index]->SetScalarParameterValue(TEXT("Emission"), .8f + 3.f * Lift * (1.f - Lift));
+		}
 		// Retracted collider top is one centimetre below the deck. Never enable a full-height wall inside a puck.
 		const float Offset = (1.0f - Lift) * (DividerHeight + 2.0f);
 		const bool bVisible = Lift > 0.0f || IsDividerRaised(Index);

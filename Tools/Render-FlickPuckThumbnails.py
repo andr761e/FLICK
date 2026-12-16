@@ -16,6 +16,7 @@ finish_roles = json.loads((root / "AssetDevelopment/Pucks/finish.json").read_tex
 parser = argparse.ArgumentParser()
 parser.add_argument("--only")
 parser.add_argument("--skin", type=int)
+parser.add_argument("--samples", type=int)
 parser.add_argument("--output", type=Path, help="Isolated authoring QA output; does not replace production portraits")
 views = parser.add_mutually_exclusive_group()
 views.add_argument("--presentation", action="store_true", help="High-quality lineup product stages; leaves existing transparent thumbnails unchanged")
@@ -54,6 +55,7 @@ try:
         device.use = device.type == "OPTIX"
     if any(device.use for device in prefs.devices):
         scene.cycles.device = "GPU"
+        scene.cycles.denoiser = "OPTIX"
 except (RuntimeError, TypeError):
     pass
 scene.render.resolution_x, scene.render.resolution_y = 512, 384
@@ -179,6 +181,9 @@ apply_view(scene,camera,'Locker' if args.locker else 'Hero' if args.hero else 'P
 scene.camera = camera
 report = []
 
+if args.samples:
+    scene.cycles.samples = args.samples
+scene.render.use_persistent_data = True
 for name in names:
     if args.only and name != args.only:
         continue
@@ -262,6 +267,14 @@ for name in names:
                 grain = nodes.new("ShaderNodeTexNoise")
                 grain.inputs["Scale"].default_value = 230
                 grain.inputs["Detail"].default_value = 2
+                if role == "Crown":
+                    grain = nodes.new("ShaderNodeTexWave")
+                    grain.wave_type = 'RINGS'
+                    grain.rings_direction = 'Z'
+                    grain.inputs["Scale"].default_value = 36
+                    grain.inputs["Distortion"].default_value = .35
+                    coords = nodes.new("ShaderNodeTexCoord")
+                    links.new(coords.outputs["Object"], grain.inputs["Vector"])
                 micro = nodes.new("ShaderNodeBump")
                 micro.inputs["Strength"].default_value = .055 * finish["detail"]
                 micro.inputs["Distance"].default_value = .00025

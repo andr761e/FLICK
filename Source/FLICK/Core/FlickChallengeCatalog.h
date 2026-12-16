@@ -14,6 +14,7 @@ namespace FlickChallengeCatalog
 		ECategory Category;
 		EMetric Metric;
 		int32 Goal;
+		constexpr int32 RewardXP() const { return Goal <= 5 ? 250 : Goal <= 25 ? 500 : 1000; }
 	};
 
 	inline constexpr FDefinition Challenges[] = {

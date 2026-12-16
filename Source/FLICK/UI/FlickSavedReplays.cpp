@@ -21,13 +21,26 @@ namespace
 			ChildSlot[SNew(SScaleBox).Stretch(EStretch::ScaleToFit)[SNew(SBox).WidthOverride(1240).HeightOverride(720)
 			[SNew(SFlickAngularBorder).HomeSurface(true).BackgroundColor(Ink).AccentColor(Cyan).UseAccentForOutline(true).CutSize(18).Padding(28)
 			[SNew(SVerticalBox)
-			 + SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("PROFILE  //  SAVED REPLAYS"))).Font(UiFont(13,true)).ColorAndOpacity(Brand)]
-			 + SVerticalBox::Slot().AutoHeight().Padding(0,8)[SNew(STextBlock).Text(FText::FromString(TEXT("EVERY ANGLE. EVERY MOMENT."))).Font(DisplayFont(32)).ColorAndOpacity(Paper)]
-			 + SVerticalBox::Slot().AutoHeight().Padding(0,4,0,18)[SNew(STextBlock).Text(FText::FromString(TEXT("Revisit complete matches. Follow any player, inspect a shot, or find your own camera angle."))).Font(UiFont(12)).ColorAndOpacity(Muted)]
+			 + SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("PROFILE  //  REPLAY THEATRE"))).Font(UiFont(13,true)).ColorAndOpacity(Brand)]
+			 + SVerticalBox::Slot().AutoHeight().Padding(0,8)[SNew(STextBlock).Text(FText::FromString(TEXT("SAVED MATCHES & CLIPS"))).Font(DisplayFont(32)).ColorAndOpacity(Paper)]
+			 + SVerticalBox::Slot().AutoHeight().Padding(0,4,0,18)[SNew(STextBlock).Text(FText::FromString(TEXT("Open a match to follow a player or fly freely. Use Create Clip to keep a moment with every camera angle."))).Font(UiFont(12)).ColorAndOpacity(Muted)]
 			 + SVerticalBox::Slot().AutoHeight()[SNew(SHorizontalBox)
-			   + SHorizontalBox::Slot().FillWidth(1)[SNew(SSearchBox).HintText(FText::FromString(TEXT("Search names, players or playlist"))).OnTextChanged_Lambda([this](const FText& T) { Search=T.ToString(); Refresh(); })]
+			   + SHorizontalBox::Slot().AutoWidth().Padding(0,0,10,0)
+			   [SNew(SButton).ButtonStyle(&Style).OnClicked_Lambda([this]()
+			   {
+				   Filter = (Filter + 1) % 3;
+				   DeletePending.Reset();
+				   WatchPending.Reset();
+				   Refresh();
+				   return FReply::Handled();
+			   }).ContentPadding(FMargin(12,5))
+			   [SNew(STextBlock).Font(UiFont(12,true)).ColorAndOpacity(Cyan).Text_Lambda([this]()
+			   {
+				   return FText::FromString(Filter == 1 ? TEXT("MATCHES ONLY") : Filter == 2 ? TEXT("CLIPS ONLY") : TEXT("ALL TYPES"));
+			   })]]
+			   + SHorizontalBox::Slot().FillWidth(1)[SNew(SSearchBox).HintText(FText::FromString(TEXT("Search players, arena, result, date or 2v2"))).OnTextChanged_Lambda([this](const FText& T) { Search=T.ToString(); Refresh(); })]
 			   + SHorizontalBox::Slot().AutoWidth().Padding(10,0)[Button(TEXT("NEWEST"),[this]() {Sort=0;Refresh();})]
-			   + SHorizontalBox::Slot().AutoWidth()[Button(TEXT("FAVOURITES"),[this]() {Sort=1;Refresh();})]
+			   + SHorizontalBox::Slot().AutoWidth()[Button(TEXT("FAVOURITES"),[this]() {Sort=Sort==1?0:1;Refresh();})]
 			   + SHorizontalBox::Slot().AutoWidth().Padding(10,0)[Button(TEXT("MODE"),[this]() {Sort=2;Refresh();})]
 			   + SHorizontalBox::Slot().AutoWidth()[Button(TEXT("REFRESH"),[this]() {Refresh();})]]
 			 + SVerticalBox::Slot().AutoHeight().Padding(0,10)[SNew(STextBlock).Text_Lambda([this]() { return FText::FromString(Summary); }).Font(UiFont(11)).ColorAndOpacity(Muted)]
@@ -58,13 +71,19 @@ namespace
 			Revision=Replay->GetLibraryRevision(); Rows->ClearChildren();
 			auto Entries=Replay->List(); int64 Bytes=0;TSet<FString> Payloads;
 			for(const auto& E:Entries) if(!Payloads.Contains(E.PayloadId())) {Payloads.Add(E.PayloadId());Bytes+=E.Bytes;}
-			Summary=FString::Printf(TEXT("%d SAVED REPLAYS / CLIPS   //   %.1f MB ON THIS COMPUTER   //   EDIT A TITLE TO RENAME"),Entries.Num(),Bytes/(1024.0*1024.0));
-			if (Sort==0) Entries.Sort([](const auto& A,const auto& B) {return A.RecordedAt>B.RecordedAt;});
+			const FString Query = Search.TrimStartAndEnd();
+			int32 Clips = 0;
+			for (const auto& Entry : Entries) Clips += Entry.IsClip();
+			if (Sort!=2) Entries.Sort([](const auto& A,const auto& B) {return A.RecordedAt>B.RecordedAt;});
 			if (Sort==2) Entries.Sort([](const auto& A,const auto& B) {return A.Variant!=B.Variant?static_cast<int32>(A.Variant)<static_cast<int32>(B.Variant):A.RecordedAt>B.RecordedAt;});
 			int32 Visible=0;
 			for(const auto& E:Entries)
 			{
-				if (!Search.IsEmpty()&&!(E.Name+E.Mode+E.SourceName+FString::Join(E.Players,TEXT(" "))).Contains(Search)) continue;
+				if ((Filter == 1 && E.IsClip()) || (Filter == 2 && !E.IsClip())) continue;
+				if (Sort == 1 && !E.bFavourite) continue;
+				const FString Arena = E.Variant == EFlickMatchVariant::Bob ? TEXT("BOB") : TEXT("KNOCKOUT");
+				if (!Query.IsEmpty() && !FString::Printf(TEXT("%s %s %s %s %s %dv%d %s %s"),*E.Name,*E.Mode,*E.SourceName,
+					*Arena,*E.Result,E.TeamSize,E.TeamSize,*E.RecordedAt,*FString::Join(E.Players,TEXT(" "))).Contains(Query)) continue;
 				++Visible;
 				const FString Id=E.Id;
 				Rows->AddSlot().AutoHeight().Padding(0,0,0,12)
@@ -77,7 +96,7 @@ namespace
 				   + SVerticalBox::Slot().AutoHeight()[SNew(SEditableTextBox).Style(&NameStyle).Text(FText::FromString(E.Name)).Font(UiFont(18,true))
 				     .OnTextCommitted_Lambda([this,Id](const FText& Name,ETextCommit::Type) {if(!Replay->RenameReplay(Id,Name.ToString())) Revision=-1;})]
 				   + SVerticalBox::Slot().AutoHeight().Padding(0,7)[SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("%s  //  %s %dv%d  //  %02d:%02d  //  %s UTC"),
-				     *E.Mode,E.Variant==EFlickMatchVariant::Bob?TEXT("BOB"):TEXT("KNOCKOUT"),E.TeamSize,E.TeamSize,int32(E.ViewDuration())/60,int32(E.ViewDuration())%60,*E.RecordedAt.Left(16).Replace(TEXT("T"),TEXT(" "))))).Font(UiFont(11,true)).ColorAndOpacity(Ice)]
+				     *(E.IsClip() ? TEXT("CLIP  /  ") + E.Mode : TEXT("MATCH  /  ") + E.Mode),E.Variant==EFlickMatchVariant::Bob?TEXT("BOB"):TEXT("KNOCKOUT"),E.TeamSize,E.TeamSize,int32(E.ViewDuration())/60,int32(E.ViewDuration())%60,*E.RecordedAt.Left(16).Replace(TEXT("T"),TEXT(" "))))).Font(UiFont(11,true)).ColorAndOpacity(Ice)]
 				   + SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(E.Result+TEXT("   //   ")+FString::Join(E.Players,TEXT("  ·  ")))).Font(UiFont(11)).ColorAndOpacity(Muted).AutoWrapText(true)]]
 				 + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(16,0,8,0)
 				   [Button(WatchPending==Id?TEXT("LEAVE ROOM & WATCH"):E.IsClip()?TEXT("WATCH CLIP"):TEXT("WATCH REPLAY"),[this,Id]()
@@ -85,7 +104,10 @@ namespace
 				 + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 				   [Button(DeletePending==Id?TEXT("CONFIRM DELETE"):TEXT("DELETE"),[this,Id]() {if(DeletePending==Id){Replay->Delete(Id);DeletePending.Reset();}else DeletePending=Id;Refresh();})]]];
 			}
-			if (!Visible) Rows->AddSlot().AutoHeight().Padding(25,55)[SNew(STextBlock).Text(FText::FromString(Search.IsEmpty()?TEXT("NO SAVED REPLAYS YET\nChoose SAVE REPLAY after a match to keep the complete game."):TEXT("NO MATCHING REPLAYS"))).Font(UiFont(19,true)).ColorAndOpacity(Muted).Justification(ETextJustify::Center)];
+			Summary = FString::Printf(TEXT("%d SHOWN   /   %s      %d MATCHES   /   %d CLIPS      %.1f MB LOCAL   /   CLIPS SHARE MATCH DATA"),
+				Visible, Sort == 1 ? TEXT("FAVOURITES ONLY") : Sort == 2 ? TEXT("BY MODE") : TEXT("NEWEST FIRST"),
+				Entries.Num()-Clips, Clips, Bytes/(1024.0*1024.0));
+			if (!Visible) Rows->AddSlot().AutoHeight().Padding(25,55)[SNew(STextBlock).Text(FText::FromString(Entries.IsEmpty()?TEXT("NO SAVED REPLAYS YET\nChoose SAVE REPLAY after a match to keep the complete game."):TEXT("NO MATCHES FOUND\nTry NEWEST, choose ALL TYPES and clear the search."))).Font(UiFont(19,true)).ColorAndOpacity(Muted).Justification(ETextJustify::Center)];
 			if (!DeletePending.IsEmpty()) Rows->AddSlot().AutoHeight()[Button(TEXT("CANCEL DELETE"),[this]() {DeletePending.Reset();Refresh();})];
 			if (!WatchPending.IsEmpty()) Rows->AddSlot().AutoHeight()[Button(TEXT("CANCEL WATCH"),[this]() {WatchPending.Reset();Refresh();})];
 		}
@@ -93,6 +115,7 @@ namespace
 		TSharedPtr<SVerticalBox> Rows;
 		FButtonStyle Style;
 		FEditableTextBoxStyle NameStyle;
+		int32 Filter = 0;
 		FString Search,Summary,DeletePending,WatchPending;
 		int32 Revision=-1,Sort=0;
 	};

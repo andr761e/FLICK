@@ -446,7 +446,7 @@ namespace
 			SCompoundWidget::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
 			const float Target = Highlighted.Get() ? 1.0f : 0.0f;
 			const float PreviousAlpha = HighlightAlpha;
-			HighlightAlpha = FMath::FInterpTo(HighlightAlpha, Target, InDeltaTime, 14.0f);
+			HighlightAlpha = FMath::FInterpConstantTo(HighlightAlpha, Target, InDeltaTime, Target > 0.f ? 8.f : 5.5f);
 			if (FMath::Abs(Target - HighlightAlpha) < 0.002f)
 			{
 				HighlightAlpha = Target;
@@ -847,8 +847,8 @@ namespace
 	class SFlickPreviewDrag final : public SLeafWidget
 	{
 	public:
-		SLATE_BEGIN_ARGS(SFlickPreviewDrag) {} SLATE_EVENT(FOnFloatValueChanged, OnRotate) SLATE_END_ARGS()
-		void Construct(const FArguments& Args) { OnRotate = Args._OnRotate; SetCanTick(false); SetCursor(EMouseCursor::GrabHand); }
+		SLATE_BEGIN_ARGS(SFlickPreviewDrag) {} SLATE_EVENT(FOnFloatValueChanged, OnRotate) SLATE_EVENT(FOnFloatValueChanged, OnZoom) SLATE_END_ARGS()
+		void Construct(const FArguments& Args) { OnZoom = Args._OnZoom; OnRotate = Args._OnRotate; SetCanTick(false); SetCursor(EMouseCursor::GrabHand); }
 		virtual FVector2D ComputeDesiredSize(float) const override { return {100, 100}; }
 		virtual int32 OnPaint(const FPaintArgs&, const FGeometry&, const FSlateRect&, FSlateWindowElementList&, int32 Layer, const FWidgetStyle&, bool) const override { return Layer; }
 		virtual FReply OnMouseButtonDown(const FGeometry&, const FPointerEvent& Event) override
@@ -857,8 +857,13 @@ namespace
 		{ if (!HasMouseCapture()) return FReply::Unhandled(); OnRotate.ExecuteIfBound(Event.GetCursorDelta().X * .45f); return FReply::Handled(); }
 		virtual FReply OnMouseButtonUp(const FGeometry&, const FPointerEvent& Event) override
 		{ return Event.GetEffectingButton() == EKeys::LeftMouseButton && HasMouseCapture() ? FReply::Handled().ReleaseMouseCapture() : FReply::Unhandled(); }
+		virtual FReply OnMouseWheel(const FGeometry&, const FPointerEvent& Event) override
+		{
+			OnZoom.ExecuteIfBound(Event.GetWheelDelta());
+			return FReply::Handled();
+		}
 	private:
-		FOnFloatValueChanged OnRotate;
+		FOnFloatValueChanged OnRotate, OnZoom;
 	};
 
 	class SFlickMainMenuTechLines final : public SLeafWidget

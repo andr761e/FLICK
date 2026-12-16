@@ -164,7 +164,7 @@ FString FlickCosmeticCatalog::GetDescription(const int32 Category, const int32 I
 	if (IsPuckCategory(Category) && Item == MidnightOpsSkin)
 		return TEXT("Midnight Ops // Gunmetal armour, numbered chassis and ember-orange class insignia.");
 	if (IsPuckCategory(Category) && Item == RetroArcadeSkin)
-		return TEXT("Retro Arcade // Solid neon crown panels, pixel-patterned black titanium and a signature cyan class emblem.");
+		return TEXT("Retro Arcade // Cyan and magenta LED tracks, yellow accents and a pixel display set into black titanium.");
 	if (Category == TrailCategory && GetItems(Category).IsValidIndex(Item)) return FlickTrailStyle::Get(Item).Description;
 	if (Category == SpawnCategory && GetItems(Category).IsValidIndex(Item)) return FlickSpawnStyle::Get(Item).Description;
 	if (Category == KnockoutCategory && GetItems(Category).IsValidIndex(Item)) return FlickKnockoutStyle::Get(Item).Description;

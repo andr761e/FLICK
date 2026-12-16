@@ -440,6 +440,21 @@ void AFlickHUD::DrawAimPresentation(const AFlickPlayerController& Controller)
 	DrawLine(PieceScreen.X, PieceScreen.Y, CursorScreen.X, CursorScreen.Y, FLinearColor(PowerColor.R, PowerColor.G, PowerColor.B, 0.94f), 2.0f);
 	DrawCircle(CursorScreen, 15.0f, FLinearColor(0.0f, 0.0f, 0.0f, 0.86f), 40, 6.0f);
 	DrawCircle(CursorScreen, 12.0f, PowerColor, 40, 2.5f);
+	// A segmented dial at the pull point gives a second cue independent of hue.
+	// Keep it tied to launch power even when the drag curve is nonlinear.
+	if (Aim.bValidShot)
+	{
+		const float Fill = FMath::Clamp(Aim.NormalizedPower,0.f,1.f) * 20.f;
+		for (int32 TickIndex = 0; TickIndex < 20; ++TickIndex)
+		{
+			const float Angle = (TickIndex + .5f) * PI / 10.f;
+			const FVector2D Axis(FMath::Sin(Angle), -FMath::Cos(Angle));
+			const FVector2D A = CursorScreen + Axis * 21.f;
+			const FVector2D B = CursorScreen + Axis * (TickIndex % 5 == 4 ? 29.f : 26.f);
+			const float Amount = FMath::Clamp(Fill - TickIndex,0.f,1.f);
+			DrawLine(A.X,A.Y,B.X,B.Y,FMath::Lerp(FLinearColor(.025f,.03f,.04f,.72f),PowerColor,Amount),2.5f);
+		}
+	}
 	DrawCircle(CursorScreen, 5.0f, FMath::Lerp(PowerColor, FLinearColor::White, 0.65f), 32, 2.0f);
 	DrawLine(CursorScreen.X - 19.0f, CursorScreen.Y, CursorScreen.X - 8.0f, CursorScreen.Y, PowerColor, 1.8f);
 	DrawLine(CursorScreen.X + 8.0f, CursorScreen.Y, CursorScreen.X + 19.0f, CursorScreen.Y, PowerColor, 1.8f);

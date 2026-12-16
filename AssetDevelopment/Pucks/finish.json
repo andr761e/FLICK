@@ -1,11 +1,11 @@
 {
   "description": "Shared visual-only finish for runtime pucks and model-rendered UI portraits. No geometry or physics data.",
   "roles": {
-    "Housing": {"metallic": 0.82, "roughness": 0.27, "anisotropy": 0.22, "color_scale": 0.68, "detail": 0.65, "coat_center": 1.0},
-    "Crown": {"metallic": 0.98, "roughness": 0.22, "anisotropy": 0.46, "color_scale": 0.83, "detail": 1.0},
-    "Core": {"metallic": 0.0, "roughness": 0.44, "specular": 0.02, "anisotropy": 0.08, "color_scale": 0.58, "detail": 0.45},
+    "Housing": {"metallic": 0.76, "roughness": 0.31, "anisotropy": 0.18, "color_scale": 0.79, "detail": 0.52, "coat_center": 1.0},
+    "Crown": {"metallic": 0.96, "roughness": 0.245, "anisotropy": 0.54, "color_scale": 0.94, "detail": 1.0},
+    "Core": {"metallic": 0.0, "roughness": 0.32, "specular": 0.065, "anisotropy": 0.02, "color_scale": 0.48, "detail": 0.18},
     "Edges": {"metallic": 0.96, "roughness": 0.18, "anisotropy": 0.30, "color_scale": 1.02, "detail": 0.65},
-    "Gasket": {"metallic": 0.12, "roughness": 0.42, "anisotropy": 0.0, "color_scale": 0.65, "detail": 0.3},
+    "Gasket": {"metallic": 0.02, "roughness": 0.56, "anisotropy": 0.0, "color_scale": 0.56, "detail": 0.3},
     "Diffuser": {"metallic": 0.0, "roughness": 0.34, "specular": 0.04, "anisotropy": 0.0, "color_scale": 1.0, "detail": 0.0},
     "Emblem": {"metallic": 0.0, "roughness": 0.34, "specular": 0.04, "anisotropy": 0.0, "color_scale": 1.0, "detail": 0.0}
   }

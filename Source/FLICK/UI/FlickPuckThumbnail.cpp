@@ -62,7 +62,7 @@ int32 SFlickPuckThumbnail::OnPaint(const FPaintArgs&, const FGeometry& Geometry,
 		const FVector2f HalfUv = (Max - Min) * (.5f / Zoom);
 		Min = FVector2f(.5f, .5f) - HalfUv;
 		Max = FVector2f(.5f, .5f) + HalfUv;
-		const auto Points = FlickUITheme::GetPanelOutline(Area, CutSize);
+
 		const float Angle=FMath::DegreesToRadians(RollDegrees);
 		const float Cos=FMath::Cos(Angle), Sin=FMath::Sin(Angle);
 		auto& Vertices = PaintVertices;
@@ -87,24 +87,25 @@ int32 SFlickPuckThumbnail::OnPaint(const FPaintArgs&, const FGeometry& Geometry,
 			for (int32 Index = 1; Index + 1 < Polygon.Num(); ++Index)
 				Indices.Append({Start, static_cast<SlateIndex>(Start + Index), static_cast<SlateIndex>(Start + Index + 1)});
 		};
-		if (EdgeFade != FMargin(0))
+		if (Area != MaskSize)
 		{
-			// Profile product portraits blend into their shell, leaving the model opaque.
-			FMargin Fade = EdgeFade;
-			Fade.Right = FMath::Max(Fade.Right,FadeWidth);
-			for (const auto& Polygon : FlickArtworkGeometry::FadePolygons(Points,Area,Fade)) AppendPolygon(Polygon);
-		}
-		else if (FadeWidth > 0)
-		{
-			// Split the polygon at the fade boundary, so only the final strip
-			// blends into the native card; the puck itself stays fully opaque.
-			for (const bool bLeft : {true, false})
+			MaskSize = Area;
+			MaskPolygons.Reset();
+			auto Points = FlickUITheme::GetPanelOutline(Area, CutSize);
+			if (EdgeFade != FMargin(0))
 			{
-				const auto Clipped = FlickArtworkGeometry::ClipPolygon(Points, true, FadeStart, bLeft);
-				AppendPolygon(Clipped);
+				FMargin Fade = EdgeFade;
+				Fade.Right = FMath::Max(Fade.Right,FadeWidth);
+				MaskPolygons = FlickArtworkGeometry::FadePolygons(Points,Area,Fade);
 			}
+			else if (FadeWidth > 0)
+			{
+				for (const bool bLeft : {true, false})
+					MaskPolygons.Add(FlickArtworkGeometry::ClipPolygon(Points, true, FadeStart, bLeft));
+			}
+			else MaskPolygons.Add(MoveTemp(Points));
 		}
-		else AppendPolygon(Points);
+		for (const auto& Polygon : MaskPolygons) AppendPolygon(Polygon);
 		FSlateDrawElement::MakeCustomVerts(Elements, Layer, Brush.GetRenderingResource(), Vertices, Indices, nullptr, 0, 0);
 		return Layer;
 	}

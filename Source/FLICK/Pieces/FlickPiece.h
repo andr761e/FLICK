@@ -173,6 +173,7 @@ private:
 	// Per-view presentation only; deliberately not replicated.
 	bool bLocalOwnershipRing = false;
 	bool bLastColorBlindAssist = false;
+	int32 LastRingProfile = INDEX_NONE, LastRingColor = INDEX_NONE, LastRingWidth = 0, LastRingPattern = 0;
 	int32 LastIndicatorStyle = INDEX_NONE;
 	int32 LastOpponentRingColor = INDEX_NONE;
 	EFlickTeam LastIndicatorViewerTeam = EFlickTeam::None;

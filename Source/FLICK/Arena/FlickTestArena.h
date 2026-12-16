@@ -5,6 +5,7 @@
 
 class AFlickPiece;
 class UFlickStadiumCrowd;
+class UTextRenderComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UPhysicalMaterial;
@@ -161,6 +162,21 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
+	void CreateGallery(UStaticMesh* Box);
+	void UpdateGallery(float DeltaSeconds);
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextRenderComponent>> GalleryBoards;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> GallerySignal;
+	FIntPoint GalleryScore = FIntPoint(-1, -1);
+	FIntPoint GalleryKnockouts = FIntPoint::ZeroValue;
+	int32 GalleryRound = 0;
+	float GalleryRefresh = 0.f;
+	float GalleryPulse = 0.f;
+	float GalleryIntro = 0.f;
+	FLinearColor GalleryPulseColor = FLinearColor::Black;
+	FString GalleryCaption;
+	FString GalleryEvent;
 #if WITH_DEV_AUTOMATION_TESTS
 	friend class FFlickDividerLiftTest;
 	friend class FFlickArenaConceptTest;

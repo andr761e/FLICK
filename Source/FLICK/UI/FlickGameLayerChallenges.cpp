@@ -57,18 +57,24 @@ TSharedRef<SWidget> SFlickGameLayer::BuildChallengeRow(const int32 ChallengeInde
 				{
 					const auto& Entry = FlickChallengeCatalog::Challenges[ChallengeIndex];
 					const int32 Progress = FMath::Min(FlickChallengeCatalog::GetProgress(Entry, GetChallengeStats()), Entry.Goal);
-					return FText::FromString(FString::Printf(TEXT("%d / %d"), Progress, Entry.Goal));
+					return FText::FromString(Progress >= Entry.Goal ? TEXT("COMPLETE")
+						: FString::Printf(TEXT("%d / %d"), Progress, Entry.Goal));
 				}).Font(UiFont(bCompact ? 10 : 12, true)).ColorAndOpacity(bCompact ? Paper : Brand)]
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, bCompact ? 0.0f : 5.0f, 0.0f, 0.0f)
-			[SNew(STextBlock).Text(FText::FromString(Challenge.Detail)).Font(UiFont(bCompact ? 9 : 11)).ColorAndOpacity(FLinearColor(0.57f, 0.68f, 0.72f)).AutoWrapText(true)]
+			[SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("%s   /   +%d XP"), Challenge.Detail, Challenge.RewardXP()))).Font(UiFont(bCompact ? 9 : 11)).ColorAndOpacity(FLinearColor(0.57f, 0.68f, 0.72f)).AutoWrapText(true)]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, bCompact ? 5.0f : 10.0f, 0.0f, 0.0f)
 			[
 				SNew(SBox).WidthOverride(BarWidth).HeightOverride(bCompact ? 4.0f : 6.0f)
 				[
 					SNew(SProgressBar).Style(&MenuProgressStyle)
 					.BarFillStyle(EProgressBarFillStyle::Scale)
-					.FillColorAndOpacity(bCompact ? Cyan : FlickMainMenuStyle::Lime)
+					.FillColorAndOpacity_Lambda([this, ChallengeIndex]()
+					{
+						const auto& Entry = FlickChallengeCatalog::Challenges[ChallengeIndex];
+						return FSlateColor(FlickChallengeCatalog::GetProgress(Entry, GetChallengeStats()) >= Entry.Goal
+							? FlickMainMenuStyle::Lime : Cyan);
+					})
 					.Percent_Lambda([this, ChallengeIndex]() -> TOptional<float>
 					{
 						const auto& Entry = FlickChallengeCatalog::Challenges[ChallengeIndex];

@@ -69,10 +69,30 @@ bool FFlickRetroArcadeTest::RunTest(const FString& Parameters)
         TestEqual(TEXT("Skin preserves friction"),PhysicalMaterial->Friction,Friction);
         TestEqual(TEXT("Skin preserves restitution"),PhysicalMaterial->Restitution,Restitution);
         TestEqual(TEXT("Cosmetic mesh never has collision"),Visual->GetCollisionEnabled(),ECollisionEnabled::NoCollision);
+        Piece->SetPuckSkin(MidnightOpsSkin);
+        UStaticMesh* Ops=Visual->GetStaticMesh();
+        if (TestNotNull(TEXT("Midnight Ops mesh loads"),Ops))
+        {
+            TestEqual(TEXT("Ops variant matches the class"),Ops->GetName(),FString::Printf(TEXT("SM_Puck_%s_MidnightOps"),*Name));
+            TestTrue(TEXT("Ops deck retains class-space UVs"),Ops->GetNumUVChannels(0)>=3);
+            TestTrue(TEXT("Ops serial plate is bound"),Visual->GetMaterialIndex(TEXT("MidnightOps_Stencil"))!=INDEX_NONE);
+            TestTrue(TEXT("Ops uses the original physics body"),Physics->GetStaticMesh()==Collision && Physics->GetComponentScale().Equals(PhysicsScale));
+            TestEqual(TEXT("Ops preserves mass"),Physics->GetMass(),Mass);
+            TestEqual(TEXT("Ops shell is visual only"),Visual->GetCollisionEnabled(),ECollisionEnabled::NoCollision);
+        }
+        for (int32 Skin=0; Skin<RetroArcadeSkin; ++Skin)
+        {
+            Piece->SetPuckSkin(Skin);
+            TestTrue(TEXT("All standard palettes share the class mesh"),Visual->GetStaticMesh()==Classic);
+        }
         Piece->SetPuckSkin(0);
         TestTrue(TEXT("Unequipping restores each class original art"),Visual->GetStaticMesh()==Classic);
         for(const TCHAR* View:{TEXT(""),TEXT("Locker/"),TEXT("Presentation/"),TEXT("Hero/"),TEXT("ProfileCutout/")})
-            TestNotNull(*FString::Printf(TEXT("%s %s portrait loads"),*Name,View),LoadObject<UTexture2D>(nullptr,*FString::Printf(TEXT("/Game/UI/PuckThumbnails/%sT_Puck_%s_6.T_Puck_%s_6"),View,*Name,*Name)));
+            for (int32 Skin=0; Skin<=MidnightOpsSkin; ++Skin)
+            {
+                const FString Path=FString::Printf(TEXT("/Game/UI/PuckThumbnails/%sT_Puck_%s_%d"),View,*Name,Skin);
+                TestNotNull(*Path,LoadObject<UTexture2D>(nullptr,*Path));
+            }
     }
     TestEqual(TEXT("Nine genuinely separate class meshes"),UniqueArt.Num(),9);
     AFlickPiece* Striker=World->SpawnActor<AFlickPiece>();

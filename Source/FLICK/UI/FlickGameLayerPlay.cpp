@@ -218,7 +218,7 @@ TSharedRef<SWidget> SFlickGameLayer::BuildModeSelect()
 						.Text_Lambda([this]() {
 							return FText::FromString(SelectedPlayPlaylist == EFlickPlayPlaylist::Training
 								? TEXT("OFFLINE  //  PRACTICE AT YOUR OWN PACE")
-								: TEXT("ONLINE MATCHMAKING  //  DEVELOPMENT PREVIEW"));
+								: TEXT("SELECT A MODE  //  CHOOSE YOUR PLAYLIST"));
 						})]
 					+ SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 14.0f, 0.0f)
 					[
@@ -309,9 +309,44 @@ TSharedRef<SWidget> SFlickGameLayer::BuildModeSelect()
 
 TSharedRef<SWidget> SFlickGameLayer::BuildPrivateMatchSetup()
 {
+	// Store local rules separately from room membership and team assignments.
+	const auto PresetButton = [this](const TCHAR* Caption, int32 Slot, bool bSave)
+	{
+		return SNew(SButton).ButtonStyle(&CompactMenuButtonStyle).ContentPadding(FMargin(10,6))
+			.IsEnabled_Lambda([this]() { return GameMode.IsValid() && GameMode->CanEditPrivateRules(); })
+			.OnClicked_Lambda([this,Slot,bSave]()
+			{
+				if (!GameMode.IsValid() || !GameMode->CanEditPrivateRules()) return FReply::Handled();
+				const FString Key = FString::Printf(TEXT("Preset%d"),Slot);
+				const TCHAR* Section = TEXT("FLICK.PrivateRules");
+				FFlickPrivateMatchSettings Rules;
+				Rules.PlayersPerTeam = FMath::Clamp((GetDisplayedPartyMemberCount()+1)/2,1,3);
+				FString Data;
+				if (bSave)
+				{
+					Rules = GetDisplayedPrivateMatchSettings();
+					// Matching value and defaults pointers force Unreal to write zero-valued
+					// fields too, including an explicitly disabled simultaneous kickoff.
+					FFlickPrivateMatchSettings::StaticStruct()->ExportText(Data,&Rules,&Rules,nullptr,PPF_None,nullptr);
+					GConfig->SetString(Section,*Key,*Data,GGameUserSettingsIni);
+					GConfig->Flush(false,GGameUserSettingsIni);
+					ShowMenuNotice(FString::Printf(TEXT("RULES SAVED   /   PRESET %d"),Slot));
+				}
+				else if (Slot && (!GConfig->GetString(Section,*Key,Data,GGameUserSettingsIni)
+					|| !FFlickPrivateMatchSettings::StaticStruct()->ImportText(*Data,&Rules,nullptr,PPF_None,nullptr,Key)
+					|| !FMath::IsFinite(Rules.ArenaScale) || !FMath::IsFinite(Rules.FrictionScale)
+					|| !FMath::IsFinite(Rules.LaunchSpeedScale) || !FMath::IsFinite(Rules.RestitutionScale)))
+				{
+					ShowMenuNotice(TEXT("No usable preset in this slot. Save your rules first."));
+				}
+				else if (GameMode->ApplyPrivateRules(Rules))
+					ShowMenuNotice(Slot ? FString::Printf(TEXT("PRESET %d   /   RULES LOADED"),Slot) : TEXT("DEFAULT RULES RESTORED"));
+				return FReply::Handled();
+			})[SNew(STextBlock).Font(UiFont(11,true)).ColorAndOpacity(Paper).Text(FText::FromString(Caption))];
+	};
 	auto CycleSetting = [this](const FString& Label, const EFlickPrivateMatchSetting Setting, const TAttribute<FText>& Value)
 	{
-		return MakeCycleRow(
+		const auto Row = MakeCycleRow(
 			Label,
 			Value,
 			FOnClicked::CreateLambda([this, Setting]()
@@ -324,6 +359,19 @@ TSharedRef<SWidget> SFlickGameLayer::BuildPrivateMatchSetup()
 				if (GameMode.IsValid()) GameMode->CyclePrivateMatchSetting(Setting, 1);
 				return FReply::Handled();
 			}));
+		const TCHAR* Help = nullptr;
+		switch (Setting)
+		{
+		case EFlickPrivateMatchSetting::ArenaScale: Help = TEXT("100% is standard. A wider arena leaves more room between the formations and the edge."); break;
+		case EFlickPrivateMatchSetting::FrictionScale: Help = TEXT("Higher friction shortens the glide after a shot. Lower it for longer slides."); break;
+		case EFlickPrivateMatchSetting::LaunchSpeedScale: Help = TEXT("Changes the starting speed at the same shot power. 100% is standard."); break;
+		case EFlickPrivateMatchSetting::RestitutionScale: Help = TEXT("Higher bounce preserves more speed after impact. Lower it for softer collisions."); break;
+		case EFlickPrivateMatchSetting::SimultaneousKickoff: Help = TEXT("Simultaneous kickoff releases opening shots together once everyone locks in."); break;
+		case EFlickPrivateMatchSetting::RoundsToWin: Help = TEXT("The first team to win this many rounds wins the match."); break;
+		default: break;
+		}
+		if (Help) Row->SetToolTipText(FText::FromString(Help));
+		return Row;
 	};
 
 	TSharedRef<SButton> BackButton = SNew(SButton).ButtonStyle(&TransparentButtonStyle).ContentPadding(0)
@@ -359,10 +407,23 @@ TSharedRef<SWidget> SFlickGameLayer::BuildPrivateMatchSetup()
 				]
 				+ SHorizontalBox::Slot().FillWidth(1)
 				[
-					FlickPlaylistWidgets::Card(EFlickMenuArtwork::PrivateMatch, false,
-						SNew(SVerticalBox)
+					SNew(SFlickAngularBorder).HomeSurface(true).CutSize(12).Padding(1.5f).UseAccentForOutline(true)
+					.AccentColor(Cyan.CopyWithNewOpacity(.52f))
+					[SNew(SOverlay)
+						+ SOverlay::Slot()[SNew(SFlickMenuArtwork).CutSize(10.5f).ShadeForText(true).Artwork(EFlickMenuArtwork::PrivateMatch)
+							.Visibility_Lambda([this]() { return GetDisplayedPrivateMatchSettings().Variant == EFlickMatchVariant::Bob ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })]
+						+ SOverlay::Slot()[SNew(SFlickMenuArtwork).CutSize(10.5f).ShadeForText(true).Artwork(EFlickMenuArtwork::Bob)
+							.Visibility_Lambda([this]() { return GetDisplayedPrivateMatchSettings().Variant == EFlickMatchVariant::Bob ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })]
+						+ SOverlay::Slot().VAlign(VAlign_Bottom).Padding(22,16)
+						[SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight()
-						[SNew(STextBlock).Text(FText::FromString(TEXT("FRIENDS  //  BOTS  //  SPECTATORS"))).Font(DisplayFont(10)).ColorAndOpacity(Cyan)]
+						[SNew(STextBlock).Text_Lambda([this]()
+						{
+							const auto& Rules = GetDisplayedPrivateMatchSettings();
+							return FText::FromString(FString::Printf(TEXT("%s   /   %dV%d   /   FIRST TO %d"),
+								Rules.Variant == EFlickMatchVariant::Bob ? TEXT("BOB") : TEXT("KNOCKOUT"),
+								Rules.PlayersPerTeam,Rules.PlayersPerTeam,Rules.RoundsToWin));
+						}).Font(DisplayFont(10)).ColorAndOpacity(Cyan)]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0, 5)
 						[SNew(STextBlock).Text_Lambda([this]() { return FText::FromString(FString::Printf(TEXT("PARTY  %d / %d"),
 							FMath::Max(GetDisplayedPartyMemberCount(), 1), FlickMaximumPartyMembers)); }).Font(DisplayFont(27)).ColorAndOpacity(Paper)]
@@ -370,7 +431,7 @@ TSharedRef<SWidget> SFlickGameLayer::BuildPrivateMatchSetup()
 						[SNew(STextBlock).Text(FText::FromString(TEXT("Set your rules here, then choose Blue, Orange or Spectate inside the arena. Empty seats are filled by bots.")))
 							.Font(UiFont(12)).ColorAndOpacity(Paper.CopyWithNewOpacity(.86f)).AutoWrapText(true)]
 						+ SVerticalBox::Slot().AutoHeight()
-						[SNew(STextBlock).Text(FText::FromString(TEXT("Private matches do not affect competitive MMR."))).Font(UiFont(10)).ColorAndOpacity(Muted).AutoWrapText(true)])
+						[SNew(STextBlock).Text(FText::FromString(TEXT("Private matches do not affect competitive MMR."))).Font(UiFont(10)).ColorAndOpacity(Muted).AutoWrapText(true)]]]
 				]
 			]
 		]
@@ -380,7 +441,12 @@ TSharedRef<SWidget> SFlickGameLayer::BuildPrivateMatchSetup()
 			+ SHorizontalBox::Slot().AutoWidth()
 			[SNew(SBox).WidthOverride(186)[BackButton]]
 			+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(24, 0)
-			[SNew(STextBlock).Text(FText::FromString(TEXT("CUSTOM MATCH  //  NO RANKED STAKES"))).Font(DisplayFont(11)).ColorAndOpacity(Muted)]
+			[SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth()[PresetButton(TEXT("SAVE 1"),1,true)]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(4,0,18,0)[PresetButton(TEXT("LOAD 1"),1,false)]
+				+ SHorizontalBox::Slot().AutoWidth()[PresetButton(TEXT("SAVE 2"),2,true)]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(4,0,18,0)[PresetButton(TEXT("LOAD 2"),2,false)]
+				+ SHorizontalBox::Slot().AutoWidth()[PresetButton(TEXT("RESTORE DEFAULTS"),0,false)]]
 			+ SHorizontalBox::Slot().AutoWidth()
 			[SNew(SBox).WidthOverride(250).IsEnabled_Lambda([this]() { return GameMode.IsValid() && GameMode->CanStartPrivateMatch(); })
 				[MakeMenuButton(TEXT("START MATCH"), FOnClicked::CreateLambda([this]() {
@@ -1069,7 +1135,10 @@ TSharedRef<SWidget> SFlickGameLayer::BuildNetworkLobby()
 						{
 							return FText::FromString(TEXT("MATCH FOUND - CONFIRM READY"));
 						}
-						return FText::FromString(TEXT("SEARCHING FOR PLAYERS"));
+						const int32 Joined = GameMode->GetLobbyPlayerCount(EFlickTeam::Player1) + GameMode->GetLobbyPlayerCount(EFlickTeam::Player2);
+						const int32 Capacity = GameMode->GetPlayersPerTeam() * 2;
+						return FText::FromString(FString::Printf(TEXT("%d / %d PLAYERS  //  %s"), Joined, Capacity,
+							Joined >= Capacity ? TEXT("WAITING FOR READY") : GameMode->IsMatchmakingSession() ? TEXT("SEARCHING") : TEXT("OPEN SLOTS")));
 					})
 					.Font(UiFont(12, true))
 					.ColorAndOpacity_Lambda([this]() { return FSlateColor(GameMode.IsValid() && GameMode->CanStartNetworkMatch() ? Cyan : Muted); })

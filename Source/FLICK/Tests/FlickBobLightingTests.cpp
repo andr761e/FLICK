@@ -263,7 +263,10 @@ bool FFlickBobLightingTest::RunTest(const FString& Parameters)
 			TestFalse(TEXT("BOB leaves screen-space reflection quality under player settings"), Post.bOverride_ScreenSpaceReflectionQuality);
 			TestFalse(TEXT("BOB leaves GI trace quality under player settings"), Post.bOverride_LumenFinalGatherScreenTraces);
 			TestFalse(TEXT("BOB leaves reflection trace quality under player settings"), Post.bOverride_LumenReflectionsScreenTraces);
+			TestTrue(TEXT("Maple uses shared rough reflection lighting"), Post.bOverride_LumenMaxRoughnessToTraceReflections
+				&& Post.LumenMaxRoughnessToTraceReflections < .225f);
 			Camera->SetBobGameplayFraming(false);
+			TestFalse(TEXT("Leaving BOB releases the reflection cutoff"), Post.bOverride_LumenMaxRoughnessToTraceReflections);
 			TestEqual(TEXT("Leaving BOB restores ordinary bloom"), Post.BloomIntensity, Ordinary.BloomIntensity);
 			TestEqual(TEXT("Leaving BOB restores ordinary grain"), Post.FilmGrainIntensity, Ordinary.FilmGrainIntensity);
 			TestTrue(TEXT("Leaving BOB restores ordinary gamma"), Post.ColorGamma == Ordinary.ColorGamma);

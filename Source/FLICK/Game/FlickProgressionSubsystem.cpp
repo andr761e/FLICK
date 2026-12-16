@@ -160,7 +160,7 @@ void UFlickProgressionSubsystem::Challenges()
  {
   const auto& C=FlickChallengeCatalog::Challenges[I];
   if(FlickChallengeCatalog::GetProgress(C,S)>=C.Goal)
-  { FFlickCareerEvent E; E.Id=FString::Printf(TEXT("Challenge-%d"),I); E.Kind=3; E.BonusXP=C.Goal<=5 ? 250 : C.Goal<=25 ? 500 : 1000; Add(E); }
+  { FFlickCareerEvent E; E.Id=FString::Printf(TEXT("Challenge-%d"),I); E.Kind=3; E.BonusXP=C.RewardXP(); Add(E); }
  }
 }
 void UFlickProgressionSubsystem::AcceptMatch(const FFlickCareerEvent& Report)

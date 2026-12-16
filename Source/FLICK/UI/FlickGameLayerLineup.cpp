@@ -410,7 +410,12 @@ TSharedRef<SWidget> SFlickGameLayer::BuildFormationPuck(const EFlickTeam Team, c
 			[
 				SNew(SOverlay)
 				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
-				[SNew(SBox).WidthOverride(132).HeightOverride(132)
+				[SNew(SBox).WidthOverride(132).HeightOverride(132).RenderTransformPivot(FVector2D(.5,.5))
+					.RenderTransform_Lambda([this,SlotIndex]()
+					{
+						const float T = SlotIndex == RecentLineupSlot ? FMath::Clamp(float((FPlatformTime::Seconds()-LineupChangeTime)/.23),0.f,1.f) : 1.f;
+						return FSlateRenderTransform(FScale2D(1.f + .085f * FMath::Sin(PI*T)));
+					})
 					[SNew(SFlickPuckThumbnail).View(EFlickPuckThumbnailView::Locker).Zoom(1.25f).EdgeFade(FMargin(18))
 						.Archetype_Lambda([this, SlotIndex]() { return GetDisplayedLoadoutPiece(SlotIndex); })
 						.Skin_Lambda([this, SlotIndex]() { return SelectedPuckSkins[static_cast<int32>(GetDisplayedLoadoutPiece(SlotIndex))]; })]]
@@ -929,10 +934,19 @@ TSharedRef<SWidget> SFlickGameLayer::BuildArchetypeChoice(const EFlickTeam Team,
 	const FLinearColor Accent = FlickPieceArchetypeRules::GetVisualAccent(Archetype, GetTeamAccent(Team));
 	const auto Equipped = [this, Team, Archetype]() { return GetDisplayedLoadoutPiece(GetSelectedLoadoutSlot(Team)) == Archetype; };
 	TSharedRef<SButton> Button = SNew(SButton).Tag(FName(*FString::Printf(TEXT("LineupChoice%d"), static_cast<int32>(Archetype))))
-		.ButtonStyle(&TransparentButtonStyle).ContentPadding(0).Cursor(EMouseCursor::Hand).ToolTipText(FText::FromString(Rules.Summary))
+		.ToolTipText_Lambda([this, Team, Archetype]()
+		{
+			const auto& Details = FlickPieceArchetypeRules::Get(Archetype);
+			return FText::FromString(FString::Printf(TEXT("%s  /  REPLACE %s\n+ %s\n- %s"),
+				*GetPieceArchetypeName(Archetype), *GetPieceArchetypeName(GetDisplayedLoadoutPiece(GetSelectedLoadoutSlot(Team))),
+				*Details.Strengths, *Details.Weaknesses));
+		})
+		.ButtonStyle(&TransparentButtonStyle).ContentPadding(0).Cursor(EMouseCursor::Hand)
 		.OnHovered_Lambda([this, Team, Archetype]() { SetHoveredLoadoutArchetype(Team, Archetype); })
 		.OnUnhovered_Lambda([this, Team, Archetype]() { ClearHoveredLoadoutArchetype(Team, Archetype); })
 		.OnClicked_Lambda([this, Team, Archetype]() {
+			RecentLineupSlot = GetSelectedLoadoutSlot(Team);
+			LineupChangeTime = FPlatformTime::Seconds();
 			if (GameMode.IsValid()) { GameMode->SetLoadoutPiece(Team, GetSelectedLoadoutSlot(Team), Archetype); GameMode->PlayMenuSound(false); }
 			else SetDisplayedLoadoutPiece(GetSelectedLoadoutSlot(Team), Archetype);
 			return FReply::Handled();

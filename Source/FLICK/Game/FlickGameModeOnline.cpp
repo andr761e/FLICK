@@ -880,19 +880,34 @@ void AFlickGameMode::ClosePrivateMatchSetup()
 	PlayMenuSound(false);
 }
 
-void AFlickGameMode::CyclePrivateMatchSetting(
-	const EFlickPrivateMatchSetting Setting,
-	const int32 Direction)
+bool AFlickGameMode::CanEditPrivateRules() const
 {
 	const APlayerController* HostController = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 	const AFlickPlayerState* HostState = HostController
 		? HostController->GetPlayerState<AFlickPlayerState>() : nullptr;
-	if (!bPrivateMatchSetupActive || Direction == 0 || GetNetMode() == NM_DedicatedServer
-		|| (bPartyRequested && (!HostController || !HostController->IsLocalController()
-			|| !HostState || !HostState->IsPartyLeader())))
-	{
-		return;
-	}
+	return bPrivateMatchSetupActive && GetNetMode() != NM_DedicatedServer
+		&& (!bPartyRequested || (HostController && HostController->IsLocalController()
+			&& HostState && HostState->IsPartyLeader()));
+}
+
+bool AFlickGameMode::ApplyPrivateRules(FFlickPrivateMatchSettings Rules)
+{
+	if (!CanEditPrivateRules()) return false;
+	FlickPrivateMatchRules::Normalize(Rules);
+	const bool bReassign = PrivateMatchSettings.Variant != Rules.Variant || PrivateMatchSettings.PlayersPerTeam != Rules.PlayersPerTeam;
+	PrivateMatchSettings = Rules;
+	SelectedMatchVariant = Rules.Variant;
+	if (bReassign) AutoAssignPrivateMatchSlots();
+	PushPrivateMatchState();
+	PlayMenuSound(false);
+	return true;
+}
+
+void AFlickGameMode::CyclePrivateMatchSetting(
+	const EFlickPrivateMatchSetting Setting,
+	const int32 Direction)
+{
+	if (!CanEditPrivateRules() || !Direction) return;
 	const int32 Step = FMath::Sign(Direction);
 	const auto CycleFloat = [Step](float& Value, const TArray<float>& Values)
 	{

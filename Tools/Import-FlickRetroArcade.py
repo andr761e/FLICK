@@ -119,25 +119,29 @@ assert edit.connect_material_expressions(addition,'',reflected,'A')
 assert edit.connect_material_expressions(cards,'',reflected,'B')
 # Keep the glass on the outer segments. Within the twelve inner bays the
 # cyan and magenta windows become six independently resolved LED tracks.
+locker = param('LockerMatrix',0.)
+locker.set_editor_property('use_custom_primitive_data',True)
+locker.set_editor_property('primitive_data_index',0)
 display = optics['optical_node'](parent, r"""
 float r = length(P.xy);
 float top = step(6.,P.z);
 float lens = top * step(39.,r) * step(r,44.);
 float t = (r-41.55)/1.95;
-float hot = exp(-t*t*5.)*lens;
+float variance = rcp(1.+.6*fwidth(t)*fwidth(t));
+float hot = exp(-t*t*4.*variance)*sqrt(variance)*lens;
 // Ops roles are uniform per draw. Skip the arcade pixel grid for steel,
 // stencil ink and the tactical faceplate.
 if (Ops > 0.) {
     if (Ops == 1.) {
         float3 tactical = Lit.rgb*lerp(1.,.23+.82*hot,lens);
-        return tactical + hot*float3(2.,.57,.065);
+        return tactical + hot*float3(1.95,.49,.038);
     }
     if (Ops == 2.) {
         float2 weave = float2(P.x+P.y,P.x-P.y)*5.;
         float filter = 1.-smoothstep(.65,2.7,max(fwidth(weave.x),fwidth(weave.y)));
         float thread = .5+.5*sin(weave.x)*sin(weave.y);
         float bounce = .23*exp(-abs(r-26.35)*.87) + .08*exp(-abs(r-11.)*.62)*(1.-Center);
-        return Lit.rgb + float3(1.,.047,.004)*bounce + .014*thread*filter;
+        return Lit.rgb + float3(1.,.068,.004)*bounce + .008*thread*filter;
     }
     if (Ops == 3.) {
         // A hollow warning triangle centered on each of the two service plates.
@@ -147,7 +151,7 @@ if (Ops > 0.) {
         float ink = (1.-smoothstep(.13-aa,.13+aa,abs(edge-.88)))*step(43.,r);
         return Lit.rgb + ink*float3(1.05,.11,.004);
     }
-    return Lit.rgb + (Ops == 4. ? float3(.19,.064,.008) : float3(.085,.085,.081));
+    return Lit.rgb + (Ops == 4. ? float3(.22,.081,.008) : float3(.115,.12,.125));
 }
 if (Matrix == 0.) return Lit.rgb;
 float panel = Matrix * top * step(30.,r) * step(r,37.5);
@@ -158,10 +162,20 @@ float2 fill = float2(.38,.245);
 float2 stripe = 1.-smoothstep(fill-aa,fill+aa,abs(frac(cell)-.5));
 // Converge to the area average instead of sparkling at match distance.
 stripe = lerp(stripe,2.*fill,smoothstep(.35,1.,width));
-float3 pixels = Tint.rgb * (.055 + 1.65*stripe.x*stripe.y);
+// Sixteen columns per bay. A staggered pattern fades away at playing distance.
+float lane = floor(cell.y);
+float segment = floor(cell.x);
+float detail = 1.-smoothstep(.38,1.05,max(width.x,width.y));
+float pattern = .78+.22*cos(segment*.785398+lane*1.57);
+float3 pixels = Tint.rgb * (.055 + 1.85*stripe.x*stripe.y*lerp(.8,pattern,detail));
+if (Locker > .5) {
+    float chase = saturate(cos(segment*.09817477-Clock*1.65+lane*.18));
+    pixels *= .92+.36*chase*chase*chase;
+}
 float3 arcade = Lit.rgb + hot*Matrix*float3(.75,.85,1.);
 return lerp(arcade,pixels,panel);
-""", P=position, Matrix=matrix, Ops=ops, Lit=reflected, Tint=tint, Center=center_mask)
+""", P=position, Matrix=matrix, Ops=ops, Lit=reflected, Tint=tint, Center=center_mask,
+    Locker=locker, Clock=edit.create_material_expression(parent,u.MaterialExpressionTime))
 prop(display,u.MaterialProperty.MP_EMISSIVE_COLOR)
 # Derivative-filtered fine grain. The geometry's UVs are planar metres; the
 # normal stays flat as machining marks become subpixel at gameplay distance.
@@ -198,7 +212,8 @@ options.static_mesh_import_data.vertex_color_import_option=u.VertexColorImportOp
 options.static_mesh_import_data.normal_generation_method=u.FBXNormalGenerationMethod.BUILT_IN
 options.static_mesh_import_data.combine_meshes=True;options.static_mesh_import_data.auto_generate_collision=False;options.static_mesh_import_data.generate_lightmap_u_vs=False;options.static_mesh_import_data.normal_import_method=u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS
 report=[]
-for archetype in ['Standard','Heavy','Striker','Grippy','Slider','Blocker','Compact','Bouncer','Toppler']:
+types = ['Standard','Heavy','Striker','Grippy','Slider','Blocker','Compact','Bouncer','Toppler']
+for archetype in ([] if '-FlickMaterialsOnly' in u.SystemLibrary.get_command_line() else types):
     spec=json.loads((source/f'manifests/{archetype.lower()}.json').read_text())
     job=u.AssetImportTask();job.filename=str(source/f'exports/{archetype}.fbx');job.destination_path=dest;job.destination_name=spec['asset'];job.automated=True;job.replace_existing=True;job.replace_existing_settings=True;job.save=True;job.options=options;job.factory=u.FbxFactory()
     assets.import_asset_tasks([job]);mesh=u.load_asset(dest+'/'+spec['asset']);assert isinstance(mesh,u.StaticMesh)
@@ -224,4 +239,6 @@ for archetype in ['Standard','Heavy','Striker','Grippy','Slider','Blocker','Comp
         tex.set_editor_property('lod_group',u.TextureGroup.TEXTUREGROUP_UI);tex.set_editor_property('compression_settings',u.TextureCompressionSettings.TC_BC7);tex.set_editor_property('srgb',True);tex.set_editor_property('max_texture_size',1024);tex.set_editor_property('never_stream',False)
         u.EditorAssetLibrary.save_loaded_asset(tex)
     report.append(dict(archetype=archetype,mesh=mesh.get_path_name(),triangles=mesh.get_num_triangles(0),vertices=mesh.get_num_vertices(0),materials=len(mesh.get_editor_property('static_materials')),bounds=str(bounds)))
-(root/'Saved/RetroArcadeImportReport.json').write_text(json.dumps(report,indent=2));u.log('RETRO_ARCADE_IMPORT_COMPLETE '+str(report))
+if report:
+    (root/'Saved/RetroArcadeImportReport.json').write_text(json.dumps(report,indent=2))
+u.log('RETRO_ARCADE_IMPORT_COMPLETE '+str(report))

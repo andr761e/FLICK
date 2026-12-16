@@ -24,7 +24,14 @@ public:
 	void SetMenuPresentation(bool bInMenuPresentation);
 	void SetMenuOrbitEnabled(bool bEnabled);
 	void SetHomePuckPresentation(bool bEnabled);
-	void SetLockerPreviewMode(int32 InMode) { LockerPreviewMode = InMode; }
+	void SetLockerPreviewMode(int32 InMode) {
+		if (InMode != 1) LockerZoom = LockerZoomTarget = 1.f;
+		LockerPreviewMode = InMode;
+	}
+	void ZoomLockerPreview(float Steps)
+	{
+		if (LockerPreviewMode == 1) LockerZoomTarget = FMath::Clamp(LockerZoomTarget - Steps * .055f, .8f, 1.18f);
+	}
 	void SetBobGameplayFraming(bool bInBobGameplayFraming);
 	void SetTestArenaPresentation(bool bInTestArenaPresentation);
 	void SetOneVsOneArenaPresentation(bool bEnabled);
@@ -289,6 +296,8 @@ private:
 	bool bMenuOrbitEnabled = false;
 	bool bHomePuckPresentation = false;
 	int32 LockerPreviewMode = 0;
+	float LockerZoom = 1.f;
+	float LockerZoomTarget = 1.f;
 	TWeakObjectPtr<class ARectLight> MenuKeyLight;
 	TWeakObjectPtr<class ARectLight> MenuRimLight;
 	TWeakObjectPtr<class ARectLight> MenuDeckReflectionLight;

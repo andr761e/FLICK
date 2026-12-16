@@ -14,9 +14,50 @@ namespace FlickScoreboardLayout
 
 TSharedRef<SWidget> SFlickGameLayer::BuildMatchHud()
 {
+	const auto Roster = [this](EFlickTeam Team)
+	{
+		return SNew(SBox).MaxDesiredWidth(290)
+			[SNew(STextBlock).Font(UiFont(12,true)).ColorAndOpacity(Paper).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+				.Text_Lambda([this,Team]()
+				{
+					const auto* State = GetScoreboardGameState();
+					if (!State || !State->bPuckArrivalActive) return FText::GetEmpty();
+					FString Names;
+					for (int32 Slot = 0; Slot < State->PlayersPerTeam; ++Slot)
+					{
+						if (Slot) Names += TEXT("   /   ");
+						Names += GetScoreboardPlayerName(Team,Slot).ToString().Replace(TEXT("\n"),TEXT(" ")).Replace(TEXT("\r"),TEXT(" ")).Left(20);
+					}
+					return FText::FromString(Names);
+				})];
+	};
 	return SNew(SOverlay)
 		.Visibility(EVisibility::SelfHitTestInvisible)
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(24, 130, 0, 0)[BuildTeamPingFeed()]
+		// Follow replicated arrival time so opening presentation never delays input.
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0,0,0,105)
+		[SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush(TEXT("NoBrush"))).Padding(0).Visibility_Lambda([this]()
+		{
+			const auto* State = GetScoreboardGameState();
+			return State && State->bPuckArrivalActive && !(GameMode.IsValid() && GameMode->IsTrainingMode())
+				? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+		}).ColorAndOpacity_Lambda([this]()
+		{
+			const auto* State = GetScoreboardGameState();
+			const float T = State ? State->GetPuckArrivalProgress() : 0.f;
+			return FLinearColor::White.CopyWithNewOpacity(FMath::SmoothStep(0.f,.14f,T) * (1.f - FMath::SmoothStep(.74f,1.f,T)));
+		})
+		[SNew(SFlickAngularBorder).HomeSurface(true).BackgroundColor(Panel).AccentColor(Cyan).CutSize(12).Padding(FMargin(26,10))
+			[SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0,0,20,0)[Roster(EFlickTeam::Player1)]
+				+ SHorizontalBox::Slot().AutoWidth()[SNew(STextBlock).Font(DisplayFont(18)).ColorAndOpacity(GetTeamAccent(EFlickTeam::Player1))
+					.Text_Lambda([this]() { const auto* S = GetScoreboardGameState(); return FText::FromString(FString::Printf(TEXT("BLUE   %d"), S ? S->Player1RoundsWon : 0)); })]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(20,0)[SNew(STextBlock).Font(UiFont(11,true)).ColorAndOpacity(Paper)
+					.Text_Lambda([this]() { const auto* S = GetScoreboardGameState(); return FText::FromString(S && S->ActiveMatchVariant == EFlickMatchVariant::Bob ? TEXT("BOB") : FString::Printf(TEXT("FIRST TO %d"), S ? S->RoundsToWin : 1)); })]
+				+ SHorizontalBox::Slot().AutoWidth()[SNew(STextBlock).Font(DisplayFont(18)).ColorAndOpacity(GetTeamAccent(EFlickTeam::Player2))
+					.Text_Lambda([this]() { const auto* S = GetScoreboardGameState(); return FText::FromString(FString::Printf(TEXT("%d   ORANGE"), S ? S->Player2RoundsWon : 0)); })]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(20,0,0,0)[Roster(EFlickTeam::Player2)]
+			]]]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(24, 0, 0, 100)
 		[
 			SNew(SBox).WidthOverride(480)
@@ -122,8 +163,19 @@ TSharedRef<SWidget> SFlickGameLayer::BuildMatchStatusPlate()
 								return FText::FromString(FString::Printf(TEXT("FREE PLAY  /  SHOT %d"), State->TurnNumber));
 							}
 						}
+						if (State->bPuckArrivalActive)
+						{
+							return FText::FromString(FString::Printf(TEXT("%s  /  %dV%d  /  ROUND %d"),
+								State->ActiveMatchVariant == EFlickMatchVariant::Bob ? TEXT("BOB") : TEXT("KNOCKOUT"),
+								State->PlayersPerTeam, State->PlayersPerTeam, State->RoundNumber));
+						}
+						const bool BluePoint = State->Player1RoundsWon == State->RoundsToWin - 1;
+						const bool OrangePoint = State->Player2RoundsWon == State->RoundsToWin - 1;
 						const FString Context = State->ActiveMatchVariant == EFlickMatchVariant::Bob
 							? FString::Printf(TEXT("BOB  /  SHOT %d"), State->TurnNumber)
+							: !State->bSeriesComplete && State->RoundsToWin > 1 && (BluePoint || OrangePoint)
+								? FString::Printf(TEXT("%s  /  SHOT %d"), BluePoint && OrangePoint ? TEXT("FINAL ROUND") :
+									BluePoint ? TEXT("BLUE MATCH POINT") : TEXT("ORANGE MATCH POINT"), State->TurnNumber)
 							: FString::Printf(TEXT("ROUND %d  /  SHOT %d"), State->RoundNumber, State->TurnNumber);
 						return FText::FromString(State->bShotClockActive
 							? FString::Printf(TEXT("%s  /  %02d SEC"), *Context, FMath::CeilToInt(State->GetShotClockTimeRemaining()))

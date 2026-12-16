@@ -15,13 +15,13 @@ namespace
 		return Result;
 	}
 
-	UMaterialInstanceDynamic* ArchitecturalFinish(UMaterialInterface* Source, UObject* Owner)
+	UMaterialInstanceDynamic* ArchitecturalFinish(UMaterialInterface* Source, UObject* Owner, const TCHAR* Prefix = TEXT("Finish"))
 	{
 		auto* Parent = LoadObject<UMaterialInterface>(nullptr,
 			TEXT("/Game/TestArena/Arena/M_ArchitecturalMetal.M_ArchitecturalMetal"));
 		if (!Parent) return ClonePresentationMaterial(Source, Owner);
 		auto* Result = UMaterialInstanceDynamic::Create(Parent, Owner,
-			FName(*FString::Printf(TEXT("Finish_%s"), *Source->GetName())));
+			FName(*FString::Printf(TEXT("%s_%s"), Prefix, *Source->GetName())));
 		Result->CopyMaterialUniformParameters(Source);
 		return Result;
 	}
@@ -179,9 +179,9 @@ void AFlickTestArena::UpdateOneVsOnePresentation()
 					else if (Emission > 0.1f)
 					{
 						const bool bWarmFixture = SourceName.Contains(TEXT("Warm"));
-							Material->SetScalarParameterValue(TEXT("Emission"), Emission * (bWarmFixture ? 0.40f : 2.0f));
+						Material->SetScalarParameterValue(TEXT("Emission"), Emission * (bWarmFixture ? 0.40f : 2.0f));
 						if (bWarmFixture)
-							Material->SetVectorParameterValue(TEXT("BaseColor"), FLinearColor(1.0f, 0.56f, 0.25f));
+							Material->SetVectorParameterValue(TEXT("BaseColor"), FLinearColor(.68f, .31f, .105f));
 					}
 					else if (SourceName.Contains(TEXT("Porcelain")) || SourceName.Contains(TEXT("Concrete")))
 					{
@@ -281,7 +281,12 @@ void AFlickTestArena::UpdateOneVsOneConcept(const bool bRebuildGuides)
 				auto* Material = Component == WorkshopArenaMesh ? nullptr : SharedFinishes.FindRef(Original);
 				if (!Material)
 				{
-					Material = ClonePresentationMaterial(Original, this);
+					if (ZoneOuterMeshes.Contains(Component) && Slot == Component->GetMaterialIndex(TEXT("04_Brushed_Titanium")))
+					{
+						Material = ArchitecturalFinish(Original, this, TEXT("SwitchBezel"));
+						if (Material) Material->SetScalarParameterValue(TEXT("SwitchRadius"), ControlZoneRadius);
+					}
+					else Material = ClonePresentationMaterial(Original, this);
 					if (Component != WorkshopArenaMesh) SharedFinishes.Add(Original, Material);
 				}
 				if (!Material) continue;
@@ -383,8 +388,8 @@ void AFlickTestArena::BuildConceptSockets()
 		}
 		if (ConceptWarmRimMaterial)
 		{
-			ConceptWarmRimMaterial->SetVectorParameterValue(TEXT("BaseColor"), FLinearColor(1.f, .55f, .18f));
-			ConceptWarmRimMaterial->SetScalarParameterValue(TEXT("Emission"), 4.f);
+			ConceptWarmRimMaterial->SetVectorParameterValue(TEXT("BaseColor"), FLinearColor(1.f, .36f, .095f));
+			ConceptWarmRimMaterial->SetScalarParameterValue(TEXT("Emission"), 2.6f);
 			ConceptWarmRimMaterial->SetScalarParameterValue(TEXT("RenderLayerOffset"), 0.f);
 		}
 		ConceptSocketMetal->SetMaterial(0, ConceptSocketMetalMaterial);
@@ -408,8 +413,10 @@ void AFlickTestArena::BuildConceptSockets()
 		ConceptSocketDark->AddInstance(FTransform(Rotation, Center + FVector(0.f, 0.f, .10f), FVector(Length + 4.f, 44.f, .15f) / 100.f));
 		for (const float Side : {-1.f, 1.f})
 		{
-			ConceptSocketMetal->AddInstance(FTransform(Rotation, Center + Normal * (17.5f * Side) + FVector(0.f, 0.f, .30f),
-				FVector(Length - 3.f, 5.f, .35f) / 100.f));
+			// Opposed chamfers catch the softboxes along the recessed channel.
+			const FQuat Bevel = Rotation * FQuat(FVector::ForwardVector, -.06f * Side);
+			ConceptSocketMetal->AddInstance(FTransform(Bevel, Center + Normal * (17.5f * Side) + FVector(0.f, 0.f, .25f),
+				FVector(Length - 3.f, 5.f, .18f) / 100.f));
 			ConceptSocketMetal->AddInstance(FTransform(Rotation, Center + Tangent * ((Length * .5f - 3.f) * Side) + FVector(0.f, 0.f, .30f),
 				FVector(5.f, 35.f, .35f) / 100.f));
 		}

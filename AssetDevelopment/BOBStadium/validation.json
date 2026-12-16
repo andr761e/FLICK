@@ -1,7 +1,7 @@
 {
   "status": "passed",
   "errors": [],
-  "concept": "Pocket Foundry Enclosed",
+  "concept": "Pocket Foundry Gallery",
   "board_outer_span_cm": 1308.0,
   "centre_opening_cm": 1364.0,
   "outer_dimensions_cm": [
@@ -14,7 +14,7 @@
   "nearest_tall_frame_cm": 1839.9999999999998,
   "camera_clearance_cm": 259.9999999999998,
   "enclosure_sides": 4,
-  "detail_pass": "enclosed_venue_enrichment",
+  "detail_pass": "brass_gallery",
   "exports": [
     "SM_BobStadium_Structure",
     "SM_BobStadium_Lights"

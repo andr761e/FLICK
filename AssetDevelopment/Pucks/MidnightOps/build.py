@@ -13,19 +13,52 @@ from FlickPuckPortraitViews import VIEWS, apply_view
 names = "Standard Toppler Bouncer Compact Blocker Slider Grippy Striker Heavy".split()
 # Linear RGB, metallic, roughness, orange emission strength
 surfaces = {
-    "Housing": ((.027,.030,.033), .78,.31,0),
+    "Housing": ((.034,.037,.043), .82,.285,0),
     "Gasket": ((.009,.011,.014), .05,.57,0),
-    "Face": ((.015,.014,.016), .40,.44,0),
-    "ControlDeck": ((.080,.085,.093), .91,.34,0),
+    "Face": ((.008,.007,.009), .23,.36,0),
+    "ControlDeck": ((.155,.162,.178), .93,.265,0),
     "PolishedEdges": ((.27,.28,.30), .94,.23,0),
-    "Cyan": ((.86,.085,.006), .28,.25,2.4),
+    "Cyan": ((.78,.048,.004), .18,.26,2.65),
     "Magenta": ((.54,.044,.004), .38,.29,.9),
     "Yellow": ((.032,.034,.036), .82,.32,0),
     "CyanPixels": ((.93,.13,.009), .18,.26,2.0),
-    "MagentaPixels": ((.13,.085,.038), .64,.38,0),
-    "Stencil": ((.80,.81,.79), .08,.53,0),
+    "MagentaPixels": ((.34,.142,.024), .42,.39,0),
+    "Stencil": ((.48,.51,.54), .24,.43,0),
 }
 import json
+def portraits(scene,puck,name,views):
+    floor=bpy.data.objects["Studio floor, not exported"]
+    floor.data.materials[0].node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value=(.012,.025,.04,1)
+    puck.location.z-=min(v.co.z for v in puck.data.vertices)
+    floor.location.z=-.001
+    # Slim overhead strip reflected by the machined armour.
+    bpy.ops.object.light_add(type='AREA',location=(-.45,.65,1.55))
+    strip=bpy.context.object
+    strip.data.shape='RECTANGLE';strip.data.size=1.25;strip.data.size_y=.22
+    strip.data.energy=48
+    scene.cycles.samples=32;scene.cycles.use_denoising=True
+    scene.render.use_persistent_data=True
+    prefs=bpy.context.preferences.addons['cycles'].preferences
+    prefs.compute_device_type='OPTIX';prefs.get_devices()
+    if any(d.type=='OPTIX' for d in prefs.devices):
+        for d in prefs.devices:d.use=d.type=='OPTIX'
+        scene.cycles.device='GPU'
+        scene.cycles.denoiser='OPTIX'
+    for view in views:
+        strip.hide_render = view == "Locker"
+        spec=apply_view(scene,scene.camera,view)
+        floor.hide_render=spec["transparent"]
+        folder=project/"AssetDevelopment/UI/PuckThumbnails"
+        if view!="Original":folder/=view
+        scene.render.filepath=str(folder/f"{name}_7.png")
+        bpy.ops.render.render(write_still=True)
+
+if "--locker-only" in sys.argv:
+    for name in names:
+        bpy.ops.wm.open_mainfile(filepath=str(root/f"MidnightOps_{name}.blend"))
+        portraits(bpy.context.scene,bpy.data.objects[f"SM_Puck_{name}_MidnightOps"],name,["Locker"])
+    sys.exit(0)
+
 (root/"surfaces.json").write_text(json.dumps(surfaces, indent=2))
 (root/"exports").mkdir(exist_ok=True)
 for number,name in enumerate(names,1):
@@ -41,7 +74,7 @@ for number,name in enumerate(names,1):
         m.use_nodes = True
         shader = m.node_tree.nodes.get("Principled BSDF")
         for socket,value in [("Base Color",(*rgb,1)),("Metallic",metal),("Roughness",rough),
-                             ("Emission Color",(1,.035,.002,1)),("Emission Strength",power)]:
+                             ("Emission Color",(1,.065,.003,1)),("Emission Strength",power)]:
             for link in list(shader.inputs[socket].links):
                 m.node_tree.links.remove(link)
             shader.inputs[socket].default_value=value
@@ -69,11 +102,12 @@ for number,name in enumerate(names,1):
     bm.to_mesh(puck.data);bm.free()
     parts=[puck]
     for bay in range(8):
+        if bay in (2,6): continue  # Keep both serial plates clear of hazard paint.
         for stripe in range(3):
             verts=[]
             for shift,z in [(0,-.15),(2,-.15),(5,.025),(3,.025)]:
-                a=math.radians(22.5+45*bay+stripe*3.8+shift)
-                verts.append((radius*.995*math.cos(a),radius*.995*math.sin(a),height*z))
+                a=math.radians(12+45*bay+stripe*3.8+shift)
+                verts.append((radius*1.002*math.cos(a),radius*1.002*math.sin(a),height*z))
             mesh=bpy.data.meshes.new("Diagonal marking")
             mesh.from_pydata(verts,[],[(0,1,2,3)]);mesh.update()
             obj=bpy.data.objects.new("Warning stripe",mesh);scene.collection.objects.link(obj)
@@ -95,9 +129,19 @@ for number,name in enumerate(names,1):
             mesh=bpy.data.meshes.new("Crown plate");mesh.from_pydata(verts,[],faces);mesh.update()
             obj=bpy.data.objects.new("Machined crown",mesh);scene.collection.objects.link(obj)
             mesh.materials.append(materials[key]);parts.append(obj)
+        # A pair of captive hex heads per plate, each with a dark keyed socket.
+        for offset in (5,30):
+            angle=math.radians(quadrant*60+offset)
+            x,y=radius*.918*math.cos(angle),radius*.918*math.sin(angle)
+            for sides,size,z,mat in [(12,.026,.510,"Gasket"),(12,.019,.513,"PolishedEdges"),(6,.010,.516,"Gasket")]:
+                bpy.ops.mesh.primitive_cylinder_add(vertices=sides,radius=radius*size,depth=height*.0028,
+                    location=(x,y,height*z),rotation=(0,0,angle))
+                bolt=bpy.context.object
+                bolt.data.materials.append(materials[mat])
+                parts.append(bolt)
     for angle in [-73,107]:
         a=math.radians(angle)
-        font=bpy.data.curves.new("Unit number","FONT");font.body=f"{number:02}";font.align_x="CENTER";font.align_y="CENTER";font.size=height*.56
+        font=bpy.data.curves.new("Unit number","FONT");font.body=f"{number:02}";font.align_x="CENTER";font.align_y="CENTER";font.size=height*.52
         font.font=bpy.data.fonts.load("C:/Windows/Fonts/bahnschrift.ttf",check_existing=True)
         font.space_character=1.05
         mark=bpy.data.objects.new("Serial stencil",font);scene.collection.objects.link(mark)
@@ -112,17 +156,13 @@ for number,name in enumerate(names,1):
     bpy.ops.object.select_all(action="DESELECT")
     for obj in parts: obj.select_set(True)
     bpy.context.view_layer.objects.active=puck;bpy.ops.object.join()
+    # Newly joined parts need the same canonical coordinates as the chassis.
+    xy=puck.data.uv_layers["ArcadePositionXY"]
+    z=puck.data.uv_layers["ArcadePositionZ"]
+    for loop in puck.data.loops:
+        v=puck.data.vertices[loop.vertex_index].co
+        xy.data[loop.index].uv=(v.x*45/radius,v.y*45/radius)
+        z.data[loop.index].uv=(v.z*20/height,float(name=="Standard"))
     bpy.ops.export_scene.fbx(filepath=str(root/"exports"/f"{name}.fbx"),use_selection=True,object_types={"MESH"},axis_forward="-Y",axis_up="Z",mesh_smooth_type="FACE")
     bpy.ops.wm.save_as_mainfile(filepath=str(root/f"MidnightOps_{name}.blend"),compress=True)
-    floor=bpy.data.objects["Studio floor, not exported"]
-    floor.data.materials[0].node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value=(.012,.025,.04,1)
-    puck.location.z-=min(v.co.z for v in puck.data.vertices)
-    floor.location.z=-.001
-    scene.cycles.samples=10;scene.cycles.use_denoising=True
-    for view in VIEWS:
-        spec=apply_view(scene,scene.camera,view)
-        floor.hide_render=spec["transparent"]
-        folder=project/"AssetDevelopment/UI/PuckThumbnails"
-        if view!="Original":folder/=view
-        scene.render.filepath=str(folder/f"{name}_7.png")
-        bpy.ops.render.render(write_still=True)
+    portraits(scene,puck,name,VIEWS)

@@ -1,12 +1,13 @@
-"""Import all 54 model/finish thumbnails without touching meshes or gameplay materials."""
+"""Import one portrait view for the six palettes or a selected collection."""
 from pathlib import Path
 import unreal
 
 root = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
-presentation = "-FlickPresentationThumbnails" in unreal.SystemLibrary.get_command_line()
-locker = "-FlickLockerThumbnails" in unreal.SystemLibrary.get_command_line()
-hero = "-FlickHeroThumbnails" in unreal.SystemLibrary.get_command_line()
-profile_cutout = "-FlickProfileCutoutThumbnails" in unreal.SystemLibrary.get_command_line()
+command = globals().get("thumbnail_options", unreal.SystemLibrary.get_command_line())
+presentation = "-FlickPresentationThumbnails" in command
+locker = "-FlickLockerThumbnails" in command
+hero = "-FlickHeroThumbnails" in command
+profile_cutout = "-FlickProfileCutoutThumbnails" in command
 if sum((presentation, locker, hero, profile_cutout)) > 1:
     raise RuntimeError("Choose only one thumbnail view")
 source_dir = root / "AssetDevelopment/UI/PuckThumbnails"
@@ -25,8 +26,9 @@ elif profile_cutout:
     destination += "/ProfileCutout"
 names = ("Standard", "Heavy", "Striker", "Grippy", "Slider", "Blocker", "Compact", "Bouncer", "Toppler")
 tasks = []
+skins = [7] if "-FlickOpsPortraits" in command else range(6)
 for name in names:
-    for skin in range(6):
+    for skin in skins:
         source = source_dir / (name + "_" + str(skin) + ".png")
         if not source.is_file():
             raise RuntimeError("Missing model render: " + str(source))
@@ -53,4 +55,4 @@ for task in tasks:
     texture.set_editor_property("never_stream", False)
     texture.modify()
     unreal.EditorAssetLibrary.save_loaded_asset(texture, only_if_is_dirty=False)
-unreal.log("FLICK_PUCK_THUMBNAILS_IMPORTED 54")
+unreal.log(f"FLICK_PUCK_THUMBNAILS_IMPORTED {len(tasks)}")

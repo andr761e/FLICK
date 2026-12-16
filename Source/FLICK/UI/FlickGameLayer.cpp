@@ -1,5 +1,6 @@
 #include "UI/FlickGameLayer.h"
 #include "UI/FlickGameLayerPrivate.h"
+#include "Audio/FlickMenuRadioComponent.h"
 #include "Game/FlickReplaySubsystem.h"
 #include "UI/FlickAimArrowWidget.h"
 #include "UI/FlickPuckHoverWidget.h"
@@ -550,6 +551,15 @@ void SFlickGameLayer::Construct(const FArguments& InArgs)
 		[BuildFpsCounter(false)]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(12, 0, 0, 8)
 		[BuildFpsCounter(true)]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0,0,0,96)
+		[SNew(SBorder).BorderImage(WhiteBrush()).BorderBackgroundColor(Ink.CopyWithNewOpacity(.95f)).Padding(FMargin(18,9))
+			.Visibility_Lambda([this]()
+			{
+				return NoticeUntil > FPlatformTime::Seconds() && GetMatchHudVisibility() == EVisibility::Collapsed
+					? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+			})
+			[ SNew(STextBlock).Font(UiFont(12,true)).ColorAndOpacity(Cyan)
+				.Text_Lambda([this]() { return FText::FromString(MenuNotice); }) ]]
 		]
 		]
 		]
@@ -741,12 +751,33 @@ EVisibility SFlickGameLayer::GetMatchmakingStatusVisibility() const
 		: EVisibility::Collapsed;
 }
 
+void SFlickGameLayer::ShowMenuNotice(const FString& Message)
+{
+	MenuNotice = Message;
+	NoticeUntil = FPlatformTime::Seconds() + 2.4;
+}
+
 void SFlickGameLayer::Tick(
 	const FGeometry& AllottedGeometry,
 	const double InCurrentTime,
 	const float InDeltaTime)
 {
 	SCompoundWidget::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
+	if (SelectedProfileTab != EFlickProfileTab::Customization || GetScreenVisibility(EFlickFrontendScreen::Profile) == EVisibility::Collapsed)
+		PendingCollection = INDEX_NONE;
+
+	RadioCheckDelay -= InDeltaTime;
+	if (RadioCheckDelay <= 0.f && PlayerController.IsValid())
+	{
+		RadioCheckDelay = .5f;
+		if (const auto* Radio = PlayerController->GetMenuRadio(); Radio && Radio->HasAudiblePlayback())
+		{
+			const FString Title = Radio->GetTrackTitle();
+			if (!LastRadioTitle.IsEmpty() && Title != LastRadioTitle && NoticeUntil < FPlatformTime::Seconds())
+				ShowMenuNotice(TEXT("FLICK RADIO   /   ") + Title);
+			LastRadioTitle = Title;
+		}
+	}
 	if (PlayerController.IsValid())
 		if (auto* Replays=PlayerController->GetGameInstance()->GetSubsystem<UFlickReplaySubsystem>();Replays&&Replays->bReturnToLibrary&&GameMode.IsValid())
 		{

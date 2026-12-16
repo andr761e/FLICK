@@ -45,7 +45,7 @@ namespace
 			    +SHorizontalBox::Slot().AutoWidth()[Button(TEXT("CLOSE [ESC]"),[this]() {if(Replay.IsValid()) Replay->CloseClip();})]]
 			   +SVerticalBox::Slot().AutoHeight().Padding(0,7)[SNew(STextBlock).Text_Lambda([this]()
 			   {
-			   	if(bSaved) return FText::FromString(TEXT("Your moment is now in Profile / Saved Replays. Every camera angle is included."));
+				if(bSaved) return FText::FromString(TEXT("Your moment is now in Profile / Replay Theatre. Every camera angle is included."));
 			   	if(bReview) return FText::FromString(TEXT("Check the name and selected range below, then confirm to save."));
 			   	return FText::FromString(TEXT("Drag START or END to see that moment in the arena. Release to settle on the exact frame."));
 			   }).Font(UiFont(11)).ColorAndOpacity(Paper).AutoWrapText(true)]
@@ -104,6 +104,18 @@ namespace
 			  [SNew(STextBlock).Text(FText::FromString(Label)).Font(UiFont(11,true)).ColorAndOpacity(bPrimary?Ink:Paper)]];
 		}
 		float Value(bool bStart) const {return !Replay.IsValid()?0:bStart?Replay->GetClipIn():Replay->GetClipOut();}
+		void Nudge(bool bStart, float Delta)
+		{
+			if (!Replay.IsValid()) return;
+			const float Min = bStart ? 0.f : Replay->GetClipIn() + .101f;
+			const float Max = bStart ? Replay->GetClipOut() - .101f : Replay->GetViewDuration();
+			if (Max < Min) return;
+			const float Before = Value(bStart);
+			const float Target = FMath::Clamp(Before + Delta, Min, Max);
+			if ((Target - Before) * Delta <= 0.f) return;
+			SetValue(bStart,Target);
+			if (!bInvalidRange) Replay->PreviewClipBoundary(bStart,true);
+		}
 		void SetValue(bool bStart,float Value)
 		{
 			if(!Replay.IsValid()) return;
@@ -139,6 +151,8 @@ namespace
 			   	float Time=0;if(ParseClipClock(T.ToString(),Time)) {SetValue(bStart,Time);if(!bInvalidRange&&Replay.IsValid()) Replay->PreviewClipBoundary(bStart,true);}
 			   	else {bInvalidRange=true;Error=TEXT("Enter a time as m:ss (e.g. 0:12.5) or seconds.");}
 			   })]]
+			 +SHorizontalBox::Slot().AutoWidth()[Button(TEXT("-0.1s"),[this,bStart]() {Nudge(bStart,-.1f);})]
+			 +SHorizontalBox::Slot().AutoWidth()[Button(TEXT("+0.1s"),[this,bStart]() {Nudge(bStart,.1f);})]
 			 +SHorizontalBox::Slot().AutoWidth()[Button(TEXT("USE CURRENT"),[this,bStart]() {if(Replay.IsValid()) SetValue(bStart,Replay->GetDisplayTime());})];
 		}
 		TWeakObjectPtr<UFlickReplaySubsystem> Replay;

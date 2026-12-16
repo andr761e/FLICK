@@ -350,6 +350,15 @@ private:
 	int32 SelectedBannerTag = 0;
 	int32 SelectedAvatarBorder = 0;
 	int32 SelectedLockerCategory = 0;
+	int32 PendingCollection = INDEX_NONE;
+	double CollectionConfirmUntil = 0;
+	void EquipCollection();
+	void ShowMenuNotice(const FString& Message);
+	FString MenuNotice, LastRadioTitle;
+	double NoticeUntil = 0;
+	float RadioCheckDelay = 0;
+	int32 RecentLineupSlot = INDEX_NONE;
+	double LineupChangeTime = 0;
 	EFlickShopFilter SelectedShopFilter = EFlickShopFilter::All;
 	int32 SelectedShopItem = INDEX_NONE;
 	FFlickShopDemoState ShopDemo;

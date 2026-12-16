@@ -55,12 +55,14 @@ TArray<int16> FlickSoundSynthesis::Render(const EFlickGeneratedSoundKind Kind,
 		switch (Kind)
 		{
 		case EFlickGeneratedSoundKind::UiNavigate:
-			Value = 0.55f * Pluck(Time, 0.0f, Root, 85.0f)
+			Value = 0.45f * Pluck(Time, 0.0f, Root, 85.0f)
+				+ 0.09f * Pluck(Time, .009f, Root * 1.5f, 68.f)
 				+ 0.12f * Air * FMath::Exp(-Time * 180.0f);
 			break;
 		case EFlickGeneratedSoundKind::UiConfirm:
 			Value = 0.43f * Pluck(Time, 0.0f, Root, 32.0f)
-				+ 0.38f * Pluck(Time, 0.045f, Root * 1.5f, 30.0f);
+				+ 0.32f * Pluck(Time, 0.045f, Root * 1.5f, 30.0f)
+				+ .14f * Pluck(Time,.012f,Root*.5f,24.f);
 			break;
 		case EFlickGeneratedSoundKind::Launch:
 		{
@@ -75,7 +77,8 @@ TArray<int16> FlickSoundSynthesis::Render(const EFlickGeneratedSoundKind Kind,
 		case EFlickGeneratedSoundKind::Impact:
 			Value = 0.68f * Pluck(Time, 0.0f, Root * (0.85f + Color * 0.3f), 30.0f)
 				+ 0.30f * Pluck(Time, 0.0f, Root * (2.3f + Color), 60.0f)
-				+ Air * (0.4f + Force * 0.45f) * FMath::Exp(-Time * 125.0f);
+				+ .19f * Force * Pluck(Time,.003f,Root*.52f,23.f)
+				+ Air * (0.35f + Force * 0.45f) * FMath::Exp(-Time * 125.0f);
 			break;
 		case EFlickGeneratedSoundKind::RimImpact:
 			Value = 0.48f * Pluck(Time, 0.0f, Root, 17.0f)
@@ -105,7 +108,9 @@ TArray<int16> FlickSoundSynthesis::Render(const EFlickGeneratedSoundKind Kind,
 				+ 0.32f * Pluck(Time, 0.12f, Root * 1.25f, 10.0f)
 				+ 0.36f * Pluck(Time, 0.24f, Root * 1.5f, 9.0f)
 				+ 0.42f * Pluck(Time, 0.40f, Root * 2.0f, 6.0f)
-				+ 0.22f * Pluck(Time, 0.40f, Root * 0.5f, 5.0f);
+				+ 0.22f * Pluck(Time, 0.40f, Root * 0.5f, 5.0f)
+				+ .15f * Pluck(Time,.56f,Root*1.5f,5.f)
+				+ .11f * Pluck(Time,.72f,Root,4.2f);
 			break;
 		case EFlickGeneratedSoundKind::Switch:
 			Value = 0.6f * Pluck(Time, 0.0f, Root, 18.0f)

@@ -698,6 +698,8 @@ void AFlickGameMode::BeginPlay()
 		GetWorldTimerManager().SetTimer(BobTimer, [this]()
 		{
 			if (FParse::Param(FCommandLine::Get(), TEXT("FlickBobStrikerPreview"))
+				|| FParse::Param(FCommandLine::Get(), TEXT("FlickBobGalleryPreview"))
+				|| FParse::Param(FCommandLine::Get(), TEXT("FlickBobWellPreview"))
 				|| FParse::Param(FCommandLine::Get(), TEXT("FlickPerformancePreview"))) return;
 			AFlickGameState* FlickGameState = GetFlickGameState();
 			AFlickPiece* BobStriker = GetBobStriker(FlickGameState ? FlickGameState->CurrentTeam : EFlickTeam::None);
@@ -1067,6 +1069,22 @@ void AFlickGameMode::BeginPlay()
 			}
 		}, 1.5f, false);
 	}
+	const bool bBobWellPreview = FParse::Param(FCommandLine::Get(), TEXT("FlickBobWellPreview"));
+	if ((bBobWellPreview || FParse::Param(FCommandLine::Get(), TEXT("FlickBobGalleryPreview"))) && CameraPawn)
+	{
+		FTimerHandle ViewTimer;
+		GetWorldTimerManager().SetTimer(ViewTimer, [this,bBobWellPreview]()
+		{
+			if (!BobArenaActor || !CameraPawn) return;
+			const FVector Target = bBobWellPreview ? BobArenaActor->GetPocketWorldLocation(3)
+				: BobArenaActor->GetActorLocation() + FVector(0,1930,ArenaSurfaceZ + 140);
+			const FVector Eye = bBobWellPreview ? Target + FVector(-175,-158,174)
+				: Target + FVector(180,-2440,68);
+			CameraPawn->SetFreeCameraEnabled(true);
+			CameraPawn->SetActorLocation(Eye);
+			CameraPawn->SetActorRotation((Target-Eye).Rotation());
+		}, 1.f, false);
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("FlickBobStrikerPreview")) && CameraPawn)
 	{
 		// Close-up visual QA uses the actual BOB striker, not a separate mock mesh.
@@ -1085,12 +1103,13 @@ void AFlickGameMode::BeginPlay()
 			CameraPawn->SetActorRotation((Center - Position).Rotation());
 		}, 1.0f, false);
 	}
-	const bool bStadiumStepPreview = FParse::Param(FCommandLine::Get(), TEXT("FlickStadiumStepPreview"));
+	const bool bGalleryPreview = FParse::Param(FCommandLine::Get(), TEXT("FlickGalleryPreview"));
+	const bool bStadiumStepPreview = bGalleryPreview || FParse::Param(FCommandLine::Get(), TEXT("FlickStadiumStepPreview"));
 	if ((FParse::Param(FCommandLine::Get(), TEXT("FlickSwitchRimPreview")) || bStadiumStepPreview) && CameraPawn && TestArenaActor)
 	{
 		// Close-up render fixture for rim artifacts that full-board captures miss.
 		FTimerHandle CloseupTimer;
-		GetWorldTimerManager().SetTimer(CloseupTimer, [this, CameraViewPreview, bStadiumStepPreview]()
+		GetWorldTimerManager().SetTimer(CloseupTimer, [this, CameraViewPreview, bStadiumStepPreview, bGalleryPreview]()
 		{
 			if (!CameraPawn || !TestArenaActor) return;
 			for (AFlickPiece* Piece : Pieces) if (Piece) Piece->SetActorHiddenInGame(true);
@@ -1104,6 +1123,13 @@ void AFlickGameMode::BeginPlay()
 				Center = TestArenaActor->GetActorLocation() + Radial * (1367.f * Scale)
 					+ FVector(0.f, 0.f, TestArenaActor->GetSurfaceZ() + 5.f * Scale);
 				Position = Center + (-Radial * 220.f + Tangent * 160.f + FVector(0.f, 0.f, 150.f)) * Scale;
+				if (bGalleryPreview)
+				{
+					const FVector Facing = FVector::ForwardVector.RotateAngleAxis(45.f + CameraViewPreview * 90.f, FVector::UpVector);
+					Center = TestArenaActor->GetActorLocation() + Facing * (1462.f * Scale)
+						+ FVector(0.f, 0.f, TestArenaActor->GetSurfaceZ() + 152.f * Scale);
+					Position = Center - (Facing * 955.f + FVector(0.f, 0.f, 84.f)) * Scale;
+				}
 			}
 			CameraPawn->SetFreeCameraEnabled(true);
 			CameraPawn->SetActorLocation(Position);

@@ -1,3 +1,4 @@
+#include "Core/FlickRingSettings.h"
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Engine/World.h"
@@ -64,6 +65,32 @@ bool FFlickPuckInspectionTest::RunTest(const FString& Parameters)
 					return Material->K2_GetVectorParameterValue(TEXT("Color"));
 		return FLinearColor::Black;
 	};
+	// Exercise overrides in memory without touching the player's saved profiles.
+	FlickRingSettings::FStyle SavedProfiles[5];
+	for (int32 Index = 0; Index < 5; ++Index)
+	{
+		SavedProfiles[Index] = FlickRingSettings::Get(Index);
+		FlickRingSettings::Styles()[Index] = {};
+	}
+	GameState->PlayersPerTeam = 3;
+	Player->SetTeamPlayerSlot(1);
+	for (int32 Index = 0; Index < 5; ++Index)
+	{
+		const auto Side = Index < 3 ? EFlickTeam::Player2 : EFlickTeam::Player1;
+		const int32 Seat = Index < 3 ? Index : Index == 3 ? 0 : 2;
+		auto* Probe = World->SpawnActor<AFlickPiece>();
+		Probe->InitializePiece(Side, 10+Index,45,20,EFlickPieceArchetype::Standard,false,Seat);
+		FlickRingSettings::Styles()[Index] = {Index,3,1};
+		RingColour(Probe);
+		TestTrue(TEXT("Seat uses its wide solid profile"), Probe->SelectionHalo->IsVisible()
+			&& Probe->SelectionHalo->GetRelativeScale3D().X > 1.2);
+		FlickRingSettings::Styles()[Index].Pattern = 3;
+		RingColour(Probe);
+		TestTrue(TEXT("Live change to short dashes"), Probe->TeamIndicatorDashes[0]->IsVisible() && !Probe->SelectionHalo->IsVisible());
+		FlickRingSettings::Styles()[Index] = {};
+		Probe->Destroy();
+	}
+	Player->SetTeamPlayerSlot(0);
 	for (int32 TeamSize : {2, 3})
 	{
 		GameState->PlayersPerTeam = TeamSize;
@@ -303,6 +330,7 @@ bool FFlickPuckInspectionTest::RunTest(const FString& Parameters)
 	}
 	World->DestroyWorld(false);
 	GEngine->DestroyWorldContext(World);
+	for (int32 Index = 0; Index < 5; ++Index) FlickRingSettings::Styles()[Index] = SavedProfiles[Index];
 	return true;
 }
 #endif

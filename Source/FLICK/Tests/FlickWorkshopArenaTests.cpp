@@ -173,12 +173,18 @@ bool FFlickWorkshopArenaTest::RunTest(const FString& Parameters)
 			&& FMath::IsNearlyEqual(FloorCollider->GetComponentScale().Y, 13.0f, 0.01f));
 		TestFalse(TEXT("Original generated floor presentation is hidden"), FloorCollider->IsVisible());
 	}
+	// The full-depth housing and dot share one datum. Check the lowest point
+	// of the installed meshes rather than assuming a fixed height for the cap.
+	float HousingHeight = 1.15f;
+	for (const auto* Part : {SwitchArt, SwitchDotArt})
+		if (Part && Part->GetStaticMesh())
+			HousingHeight = FMath::Max(HousingHeight, float(.65 - Part->GetStaticMesh()->GetBoundingBox().Min.Z * Part->GetRelativeScale3D().Z));
 	for (UStaticMeshComponent* FlushMechanism : {
 		SwitchArt, SwitchDotArt, SignalTraceArt, DormantSocketArt})
 	{
 		if (!FlushMechanism) continue;
 		const bool bIsSwitchGraphic = FlushMechanism != DormantSocketArt;
-		const float ExpectedVisualZ = Arena->GetSurfaceZ() + (bIsSwitchGraphic ? 1.15f : 0.0f);
+		const float ExpectedVisualZ = Arena->GetSurfaceZ() + (bIsSwitchGraphic ? HousingHeight : 0.0f);
 		TestTrue(TEXT("Flush mechanism uses its stable visual depth layer"),
 			FMath::IsNearlyEqual(FlushMechanism->GetRelativeLocation().Z, ExpectedVisualZ, 0.01f));
 		TestEqual(TEXT("Flush mechanism delegates solidity to the arena floor"),
@@ -197,7 +203,13 @@ bool FFlickWorkshopArenaTest::RunTest(const FString& Parameters)
 					float Offset = 0.0f, AuthoredOffset = 0.0f;
 					Material->GetScalarParameterValue(FMaterialParameterInfo(TEXT("RenderLayerOffset")), Offset);
 					Source->GetScalarParameterValue(FMaterialParameterInfo(TEXT("RenderLayerOffset")), AuthoredOffset);
-					TestEqual(TEXT("Cosmetic finish preserves the dedicated flush depth offset"), Offset, AuthoredOffset);
+					// The replacement bezel covers the old backing and socket frame.
+					if (FlushMechanism == SwitchArt && Source->GetName().Contains(TEXT("Deep_Recess")))
+						TestEqual(TEXT("Switch backing stays under the deck"), Offset, -3.f);
+					else if (FlushMechanism == DormantSocketArt && (Source->GetName().Contains(TEXT("Accent_Metal"))
+						|| Source->GetName().Contains(TEXT("Deep_Recess"))))
+						TestEqual(TEXT("Socket frame stays under the bezel"), Offset, -2.f);
+					else TestEqual(TEXT("Cosmetic finish preserves the dedicated flush depth offset"), Offset, AuthoredOffset);
 					break;
 				}
 				const auto* Instance = Cast<UMaterialInstance>(Source);

@@ -33,11 +33,14 @@ float2 radial = W.xy / max(length(W.xy), .001);
 float2 light = normalize(float2(.91,.42) + V.xy*.43);
 float x = dot(radial,light);
 float fan = saturate(4.*x*x*(1.-x*x));
-float bands = .22 + .76*fan + .54*pow(fan,8.) + .42*pow(abs(x),36.);
+float bands = .36 + .66*fan + .39*pow(fan,6.) + .31*pow(abs(x),28.);
 float footprint = fwidth(r);
 float grooves = sin(r*6.7 + .45*sin(r*2.7)) * (1.-smoothstep(.10,.43,footprint));
 float polish = sin(r*2.35) * (1.-smoothstep(.28,1.15,footprint));
-float finish = bands * (1.+.11*grooves+.055*polish);
+float finish = bands * (1.+.14*grooves+.07*polish);
+// Narrow shadow and polished shoulder where the glass meets the bezel.
+float lip = (r-27.) / max(.45,footprint);
+finish *= 1.-.38*exp(-lip*lip)+.14*exp(-(lip-1.6)*(lip-1.6));
 return Base.rgb * lerp(1.,finish,Gain*step(5.,P.z)*step(20.,r));
 """, P=position, W=axis, V=edit.create_material_expression(parent,u.MaterialExpressionCameraVectorWS),
                         Base=base, Gain=gain)

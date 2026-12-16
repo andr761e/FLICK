@@ -3,6 +3,7 @@
 #include "Player/FlickReplayController.h"
 #include "Game/FlickReplaySubsystem.h"
 #include "Widgets/Input/SSlider.h"
+#include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Images/SThrobber.h"
 #include "Widgets/Input/SComboButton.h"
 #include "Framework/Application/SlateApplication.h"
@@ -34,7 +35,11 @@ namespace
 				if(M.Time<R->GetViewStart()||M.Time>R->GetViewEnd()) continue;
 				const float X=G.GetLocalSize().X*FMath::Clamp((M.Time-R->GetViewStart())/R->GetViewDuration(),0.f,1.f);
 				const FLinearColor Color=M.Label.StartsWith(TEXT("Round"))?Cyan:M.Label==TEXT("Knockout")||M.Label==TEXT("Pocket")?Brand:Muted.CopyWithNewOpacity(.5f);
-				FSlateDrawElement::MakeLines(E,L,G.ToPaintGeometry(),TArray<FVector2D>{{X,0},{X,9}},ESlateDrawEffect::None,Color,true,2);
+				const bool bRound = M.Label.StartsWith(TEXT("Round"));
+				const bool bHighlight = M.Label == TEXT("Knockout") || M.Label == TEXT("Pocket");
+				const float Height = bRound ? 17.f : bHighlight ? 12.f : 5.f;
+				FSlateDrawElement::MakeBox(E,L,G.ToPaintGeometry(FVector2D(bHighlight?3.f:2.f,Height),FSlateLayoutTransform(FVector2D(X,0))),
+					FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")),ESlateDrawEffect::None,Color);
 			}
 			return L;
 		}
@@ -118,6 +123,23 @@ TSharedRef<SWidget> MakeFlickReplayTheatre(AFlickReplayController* Controller)
 		.ButtonContent()[SNew(STextBlock).Text(FText::FromString(TEXT("MORE"))).Font(UiFont(10,true)).ColorAndOpacity(Paper)]
 		.OnGetMenuContent_Lambda([C,R,MenuItem]()->TSharedRef<SWidget>
 		{
+			// Build only when MORE opens. Markers use payload time, including in clips.
+			const auto Highlights = SNew(SScrollBox);
+			int32 Count = 0;
+			if (R.IsValid())
+			{
+				const float Start = R->GetViewStart();
+				for (const auto& Marker : R->GetPlaying().Markers)
+				{
+					if (Marker.Time < Start || Marker.Time > R->GetViewEnd()) continue;
+					if (Marker.Label != TEXT("Knockout") && Marker.Label != TEXT("Pocket") && Marker.Label != TEXT("Switch")) continue;
+					++Count;
+					const float LeadIn = FMath::Max(Start, Marker.Time - 2.f);
+					Highlights->AddSlot().Padding(0,1)
+						[MenuItem(Clock(Marker.Time - Start) + TEXT("   /   ") + Marker.Label.ToUpper(),
+							[R, LeadIn]() { if (R.IsValid()) R->Seek(LeadIn); })];
+				}
+			}
 			return SNew(SBox).WidthOverride(265)[SNew(SVerticalBox)
 			 +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,5)[MenuItem(TEXT("CREATE CLIP"),[C,R]() {if(C.IsValid()) C->SelectCamera(C->GetCameraMode());if(R.IsValid()) R->BeginClip();})]
 			 +SVerticalBox::Slot().AutoHeight()[MenuItem(TEXT("RESET CAMERA"),[C]() {if(C.IsValid()) C->ResetView();})]
@@ -125,6 +147,11 @@ TSharedRef<SWidget> MakeFlickReplayTheatre(AFlickReplayController* Controller)
 			 +SVerticalBox::Slot().AutoHeight()[MenuItem(TEXT("NEXT SHOT"),[R]() {if(R.IsValid()) R->JumpMarker(1);})]
 			 +SVerticalBox::Slot().AutoHeight().Padding(0,2)[MenuItem(TEXT("PREVIOUS ROUND"),[R]() {if(R.IsValid()) R->JumpMarker(-1,true);})]
 			 +SVerticalBox::Slot().AutoHeight()[MenuItem(TEXT("NEXT ROUND"),[R]() {if(R.IsValid()) R->JumpMarker(1,true);})]
+			 +SVerticalBox::Slot().AutoHeight()
+			 [SNew(SVerticalBox).Visibility(Count > 0 ? EVisibility::Visible : EVisibility::Collapsed)
+			  + SVerticalBox::Slot().AutoHeight().Padding(8,8,0,4)
+			  [SNew(STextBlock).Text(FText::FromString(TEXT("HIGHLIGHTS   /   2s LEAD-IN"))).Font(UiFont(10,true)).ColorAndOpacity(Cyan)]
+			  + SVerticalBox::Slot().AutoHeight()[SNew(SBox).MaxDesiredHeight(108)[Highlights]]]
 			 +SVerticalBox::Slot().AutoHeight().Padding(8,10)[SNew(STextBlock).Text(FText::FromString(TEXT("Space: play / pause\nLeft / Right: seek five seconds\nComma / Period: frame step\nC: camera   [ / ]: target\nRMB: look / orbit   Wheel: zoom\nFree camera: WASD + Q/E\nShift: boost   Esc: release / exit\nF: hide or show controls"))).Font(UiFont(10)).ColorAndOpacity(Paper)]];
 		})];
 	Controls->AddSlot().AutoWidth().Padding(6,0,0,0)[Button(TEXT("HIDE [F]"),TEXT("Hide or restore all controls [F]"),[C]() {if(C.IsValid()) C->ToggleControls();})];

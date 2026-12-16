@@ -22,8 +22,8 @@ if manifest["nearest_tall_frame_cm"] - manifest["gameplay_camera_radius_cm"] < 2
     errors.append("Tall venue architecture must leave at least 250 cm around the gameplay camera orbit")
 if manifest.get("enclosure_sides") != 4:
     errors.append("Pocket Foundry must retain all four enclosure walls")
-if manifest.get("detail_pass") != "enclosed_venue_enrichment":
-    errors.append("Enclosed venue enrichment pass is missing")
+if manifest.get("detail_pass") != "brass_gallery":
+    errors.append("Brass gallery is missing")
 report = {"status": "failed" if errors else "passed", "errors": errors, **manifest}
 (ROOT / "validation.json").write_text(json.dumps(report, indent=2))
 print("FLICK_BOB_STADIUM_VALIDATION", json.dumps(report))
