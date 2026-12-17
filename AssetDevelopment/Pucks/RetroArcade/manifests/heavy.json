@@ -8,10 +8,10 @@
   "asset": "SM_Puck_Heavy_RetroArcade",
   "dimensions_cm": [
     97.2,
-    97.502,
+    97.191,
     23.6
   ],
-  "triangles": 139220,
+  "triangles": 128340,
   "materials": {
     "RetroArcade_Housing": {
       "base": [

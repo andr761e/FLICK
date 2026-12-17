@@ -58,6 +58,7 @@ void AFlickGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AFlickGameState, DecisiveShotTurn);
 	DOREPLIFETIME(AFlickGameState, bDecisiveShotSelfKnockout);
 	DOREPLIFETIME(AFlickGameState, ReplaySerial);
+	DOREPLIFETIME(AFlickGameState, ReplayLaunchSpeedCmPerSecond);
 	DOREPLIFETIME(AFlickGameState, ReplayShootingTeam);
 	DOREPLIFETIME(AFlickGameState, ReplayShootingPlayerSlot);
 	DOREPLIFETIME(AFlickGameState, bReplaySelfKnockout);

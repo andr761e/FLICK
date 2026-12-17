@@ -554,11 +554,11 @@ void AFlickPiece::ApplyPhysicsSettings()
 	PieceMesh->BodyInstance.SetVelocitySolverIterationCount(static_cast<uint8>(FMath::Clamp(VelocitySolverIterations, 1, 255)));
 }
 
-void AFlickPiece::Launch(const FVector& Direction, const float NormalizedPower, const float MaxLaunchSpeed)
+float AFlickPiece::Launch(const FVector& Direction, const float NormalizedPower, const float MaxLaunchSpeed)
 {
 	if (bEliminated || !PieceMesh || !PieceMesh->IsSimulatingPhysics())
 	{
-		return;
+		return 0.f;
 	}
 
 	FVector LaunchDirection = Direction;
@@ -569,6 +569,7 @@ void AFlickPiece::Launch(const FVector& Direction, const float NormalizedPower, 
 	PieceMesh->WakeRigidBody();
 	PieceMesh->AddImpulse(LaunchDirection * LaunchSpeed, NAME_None, true);
 	ForceNetUpdate();
+	return LaunchSpeed;
 }
 
 void AFlickPiece::ApplyTabletopSelfRighting(
@@ -1418,6 +1419,16 @@ void AFlickPiece::EnableTestArenaVisuals()
 	}
 	WorkshopMesh->SetStaticMesh(Mesh);
 	WorkshopMesh->SetLightingChannels(false, true, false);
+	// Tile in the shared light spill atlas (Tools/Bake-FlickEmblemSpill.py).
+	WorkshopMesh->SetCustomPrimitiveDataFloat(5, bBobStriker ? 0.f : static_cast<float>(Index));
+	// Shared silver and graphite also catch a little of the equipped LEDs.
+	// Slot 0 belongs to the locker animation. Set this once per skin change,
+	// without creating per-puck instances for the non-emitting materials.
+	if (bUsingHighDetailPuck && !bRetroArcade && !bMidnightOps)
+	{
+		const FLinearColor Tint = FlickCosmeticCatalog::GetPuckSkinColor(PuckSkin);
+		WorkshopMesh->SetCustomPrimitiveDataVector4f(1, FVector4f(Tint.R, Tint.G, Tint.B, 1.f));
+	}
 	UMaterialInterface* StrikerFace = bBobStriker ? LoadObject<UMaterialInterface>(nullptr,
 		TEXT("/Game/Cosmetics/Pucks/BOB/M_BobStrikerFace.M_BobStrikerFace")) : nullptr;
 	WorkshopTeamMaterials.Reset();

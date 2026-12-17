@@ -1223,7 +1223,7 @@ void AFlickGameMode::BeginTrainingActivity(const bool bAgainstBot)
 			bAgainstBot ? GetTeamColor(EFlickTeam::Player2) : FLinearColor(0.2f, 0.78f, 0.5f, 1.0f), 2.6f);
 	}
 
-	if (AudioDirector)
+	if (AudioDirector && bTrainingBotMatch)
 	{
 		AudioDirector->PlayTurn(EFlickTeam::Player1);
 	}
@@ -1370,10 +1370,6 @@ void AFlickGameMode::SetupTutorialStage(const int32 StageIndex)
 		State->SetMatchPhase(EFlickMatchPhase::Aiming);
 	}
 	SetCameraViewForTeam(EFlickTeam::Player1, true);
-	if (AudioDirector)
-	{
-		AudioDirector->PlayTurn(EFlickTeam::Player1);
-	}
 	PushHudEvent(FString::Printf(TEXT("LESSON %d / %d  |  %s"), TutorialStageIndex + 1, TutorialStageTotal, *GetTutorialTitle()),
 		FLinearColor(0.15f, 0.9f, 1.0f, 1.0f), 2.2f);
 }

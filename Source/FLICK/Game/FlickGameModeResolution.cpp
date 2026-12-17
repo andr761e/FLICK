@@ -1,3 +1,4 @@
+#include "Game/FlickPracticeComponent.h"
 #include "Game/FlickGameModePrivate.h"
 #include "Game/FlickReplaySubsystem.h"
 #include "Engine/DemoNetDriver.h"
@@ -338,6 +339,11 @@ void AFlickGameMode::BeginCinematicRoundReplay(const EFlickMatchOutcome Outcome)
 	if (AFlickGameState* State = GetFlickGameState())
 	{
 		++State->ReplaySerial;
+		const FFlickReplayShotSetup* Launch = ReplayShotSetups.FindByPredicate([PrimaryPiece](const FFlickReplayShotSetup& Shot)
+		{
+			return PrimaryPiece && Shot.Piece.Get() == PrimaryPiece;
+		});
+		State->ReplayLaunchSpeedCmPerSecond = Launch ? Launch->SpeedCmPerSecond : 0.f;
 		State->ReplaySkipVotes.Reset();
 		State->bReplaySelfKnockout = bSelfKnockout;
 		State->ReplayShootingTeam = ReplayTeam;
@@ -1387,10 +1393,6 @@ void AFlickGameMode::ResolveTrainingTurn()
 	SetCameraViewForTeam(EFlickTeam::Player1);
 	ResolutionElapsed = 0.0f;
 	SettledElapsed = 0.0f;
-	if (AudioDirector)
-	{
-		AudioDirector->PlayTurn(EFlickTeam::Player1);
-	}
 	UE_LOG(LogFlick, Log, TEXT("Training shot resolved; Player 1 remains active"));
 #if !UE_BUILD_SHIPPING
 	if (FParse::Param(FCommandLine::Get(), TEXT("FlickTrailerReplay")))

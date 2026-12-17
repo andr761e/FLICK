@@ -21,6 +21,8 @@ void AFlickGameMode::StartPractice(int32 Category, int32 Difficulty)
 
 void UFlickPracticeComponent::Stop()
 {
+	if (auto* Mode = Cast<AFlickGameMode>(GetOwner()); Category == 1 && Mode && IsValid(Mode->TestArenaActor))
+		Mode->TestArenaActor->SetKnockoutDrill(false);
 	Category = INDEX_NONE; TransitionRemaining = 0; bComplete = false;
 	if (MarkerActor) MarkerActor->Destroy();
 	Marker = nullptr; TargetMarker = nullptr; MarkerActor = nullptr;
@@ -31,7 +33,10 @@ void UFlickPracticeComponent::Start(int32 InCategory, int32 InDifficulty)
 	if (!FlickPracticeCatalog::IsValid(InCategory, InDifficulty)) return;
 	Stop(); Category = InCategory; Difficulty = InDifficulty;
 	if (auto* Mode = Cast<AFlickGameMode>(GetOwner()); Mode && Mode->TestArenaActor)
+	{
+		Mode->TestArenaActor->SetKnockoutDrill(Category == 1);
 		Mode->TestArenaActor->SetTrainingLayoutSeed(LayoutSeed);
+	}
 	Restart();
 }
 

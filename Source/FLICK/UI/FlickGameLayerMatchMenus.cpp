@@ -424,10 +424,26 @@ TSharedRef<SWidget> SFlickGameLayer::BuildRoundOverOverlay()
 {
 	FSlateFontInfo RoundHeaderFont = UiFont(11, true);
 	RoundHeaderFont.LetterSpacing = 120;
-	FSlateFontInfo RoundScoreFont = UiFont(18, true);
-	RoundScoreFont.LetterSpacing = 40;
-	FSlateFontInfo RoundButtonFont = UiFont(17, true);
-	RoundButtonFont.LetterSpacing = 30;
+	const bool bPreview = FParse::Param(FCommandLine::Get(), TEXT("FlickRoundOverPreview"));
+	const auto ScoreColumn = [this, bPreview, RoundHeaderFont](EFlickTeam Team)
+	{
+		const bool bBlue = Team == EFlickTeam::Player1;
+		return SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+			[SNew(STextBlock).Font(RoundHeaderFont).ColorAndOpacity(GetTeamAccent(Team))
+				.Text(FText::FromString(bBlue ? TEXT("BLUE") : TEXT("ORANGE")))]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+			[SNew(STextBlock).Font(DisplayFont(32)).ColorAndOpacity(Paper)
+				.Text_Lambda([this, bBlue, bPreview]()
+				{
+					const AFlickGameState* State = GetScoreboardGameState();
+					if (bPreview) return FText::AsNumber(bBlue ? 0 : 1);
+					if (!State) return FText::GetEmpty();
+					if (State->ActiveMatchVariant == EFlickMatchVariant::Bob)
+						return FText::AsNumber(State->StartingPiecesPerTeam - (bBlue ? State->Player1ActivePieces : State->Player2ActivePieces));
+					return FText::AsNumber(bBlue ? State->Player1RoundsWon : State->Player2RoundsWon);
+				})];
+	};
 
 	TSharedRef<SButton> NextActionButton = SNew(SButton)
 		.ButtonStyle(&TransparentButtonStyle)
@@ -473,117 +489,67 @@ TSharedRef<SWidget> SFlickGameLayer::BuildRoundOverOverlay()
 			.VAlign(VAlign_Center)
 			[
 				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 16, 0)
-				[SNew(SBox).WidthOverride(24).HeightOverride(24)
-				 [SNew(SFlickMainMenuIcon).Icon(EFlickMainMenuIcon::Play).Color(Ink)]]
 				+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
-				[SNew(STextBlock)
-				.Text_Lambda([this]()
-				{
-					const AFlickGameState* State = PlayerController.IsValid()
-						? PlayerController->GetWorld()->GetGameState<AFlickGameState>()
-						: nullptr;
-					if (State && State->bSeriesComplete)
+				[SNew(STextBlock).Text(FText::FromString(TEXT("NEXT ROUND"))).Font(DisplayFont(18)).ColorAndOpacity(Ink)]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 16, 0)
+				[SNew(STextBlock).Font(UiFont(12, true)).ColorAndOpacity(Ink)
+					.Text_Lambda([this, bPreview]()
 					{
-						return FText::FromString(State->bMatchmakingLobby ? TEXT("RETURN TO PARTY") : TEXT("REMATCH"));
-					}
-					return FText::FromString(FString::Printf(
-						TEXT("NEXT ROUND  //  %02d"),
-						State ? FMath::CeilToInt(State->GetRoundAdvanceTimeRemaining()) : 0));
-				})
-				.Font(RoundButtonFont)
-				.ColorAndOpacity(Ink)]
+						const AFlickGameState* State = GetScoreboardGameState();
+						if (bPreview) return FText::FromString(TEXT("STARTS IN 5s"));
+						if (!State || !State->bRoundAdvanceTimerActive) return FText::GetEmpty();
+						const int32 Seconds = FMath::CeilToInt(State->GetRoundAdvanceTimeRemaining());
+						return FText::FromString(Seconds > 0 ? FString::Printf(TEXT("STARTS IN %ds"), Seconds) : FString(TEXT("STARTING")));
+					})]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-				[SNew(SBox).WidthOverride(26).HeightOverride(26)
+				[SNew(SBox).WidthOverride(22).HeightOverride(22)
 				 [SNew(FlickPlaylistWidgets::SCardArrow).Divider(false).Color(Ink)]]
 			]
 		]
 	);
 
 	TSharedRef<SVerticalBox> ResultLayout = SNew(SVerticalBox);
-	ResultLayout->AddSlot().AutoHeight().Padding(0, 0, 0, 20)
-	[FrontendBrandHeader(TEXT("IN SESSION  //  RESULT"))];
-	ResultLayout->AddSlot().AutoHeight()
+	// The separate match summary handles completed series and ranked results.
+	ResultLayout->AddSlot().AutoHeight().HAlign(HAlign_Center)
 	[
-		SNew(SBox)
-		.HAlign(HAlign_Fill)
-		.VAlign(VAlign_Center)
+		SNew(STextBlock).Font(RoundHeaderFont).ColorAndOpacity(Muted)
+		.Text_Lambda([this, bPreview]()
+		{
+			const AFlickGameState* State = GetScoreboardGameState();
+			return FText::FromString(FString::Printf(TEXT("ROUND %02d COMPLETE"), bPreview || !State ? 1 : State->RoundNumber));
+		})
+	];
+	ResultLayout->AddSlot().AutoHeight().Padding(0, 6, 0, 20)
+	[
+		SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Center)
 		[
-			SNew(STextBlock)
-			.Text_Lambda([this]()
+			SNew(STextBlock).Font(DisplayFont(38)).Justification(ETextJustify::Center)
+			.Text_Lambda([this]() { return GetRoundResultText(); })
+			.ColorAndOpacity_Lambda([this]()
 			{
 				const AFlickGameState* State = GetScoreboardGameState();
-				if (State && State->bSeriesComplete) return FText::FromString(TEXT("MATCH COMPLETE"));
-				return FText::FromString(State && State->ActiveMatchVariant == EFlickMatchVariant::Bob
-					? TEXT("BOB COMPLETE") : TEXT("ROUND COMPLETE"));
+				return State && State->bDraw ? FSlateColor(Paper) : GetMatchStatusColor();
 			})
-			.Font(RoundHeaderFont)
-			.Justification(ETextJustify::Center)
-			.ColorAndOpacity(Brand)
-		]
-	];
-	ResultLayout->AddSlot().AutoHeight().Padding(0.0f, 12.0f, 0.0f, 22.0f)
-	[
-		SNew(SBox).HeightOverride(76.0f)
-		[
-			SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Center)
-			[
-				SNew(STextBlock)
-				.Text_Lambda([this]() { return GetRoundResultText(); })
-				.Font(DisplayFont(44))
-				.Justification(ETextJustify::Center)
-				.ColorAndOpacity_Lambda([this]() { return GetMatchStatusColor(); })
-			]
 		]
 	];
 	ResultLayout->AddSlot().AutoHeight()
 	[
-		SNew(SFlickAngularBorder).HomeSurface(true).RefinedSurface(true).BackgroundColor(Ink).AccentColor(Cyan).CutSize(10.0f).Padding(FMargin(18.0f, 16.0f))
+		SNew(SBorder).BorderImage(WhiteBrush()).BorderBackgroundColor(Ink.CopyWithNewOpacity(.8f)).Padding(16, 14)
 		[
-			SNew(STextBlock)
-			.Text_Lambda([this]() { return GetRoundScoreText(); })
-			.Font(RoundScoreFont)
-			.AutoWrapText(true)
-			.Justification(ETextJustify::Center)
-			.ColorAndOpacity(Paper)
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1)[ScoreColumn(EFlickTeam::Player1)]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				SNew(STextBlock).Font(UiFont(11, true)).ColorAndOpacity(Muted)
+				.Text_Lambda([this]()
+				{
+					const AFlickGameState* State = GetScoreboardGameState();
+					return FText::FromString(State && State->ActiveMatchVariant == EFlickMatchVariant::Bob
+						? TEXT("PUCKS POCKETED") : TEXT("ROUNDS WON"));
+				})
+			]
+			+ SHorizontalBox::Slot().FillWidth(1)[ScoreColumn(EFlickTeam::Player2)]
 		]
-	];
-	ResultLayout->AddSlot().AutoHeight().Padding(0.0f, 12.0f, 0.0f, 0.0f)
-	[
-		SNew(STextBlock)
-		.Visibility_Lambda([this]()
-		{
-			const AFlickGameState* State = PlayerController.IsValid()
-				? PlayerController->GetWorld()->GetGameState<AFlickGameState>() : nullptr;
-			return State && State->bSeriesComplete && State->bRankedMatch
-				? EVisibility::Visible : EVisibility::Collapsed;
-		})
-		.Text_Lambda([this]()
-		{
-			const AFlickGameState* State = PlayerController.IsValid()
-				? PlayerController->GetWorld()->GetGameState<AFlickGameState>() : nullptr;
-			const UFlickRankingSubsystem* Ranking = GetRankingSubsystem();
-			if (!State || !Ranking || !Ranking->HasRatingUpdateForMatch(State->MatchId))
-			{
-				return FText::FromString(TEXT("RANKED RESULT SYNCING..."));
-			}
-			const FFlickRatingUpdate& Update = Ranking->GetLastRatingUpdate();
-			const FFlickRankProgress Progress = Ranking->GetProgress(Update.Variant, Update.PlayersPerTeam);
-			return FText::FromString(FString::Printf(
-				TEXT("RATING  %s%d  /  %s%s"),
-				Update.RatingDelta >= 0 ? TEXT("+") : TEXT(""),
-				Update.RatingDelta,
-				*FlickRankRules::GetProgressLabel(Progress),
-				Update.bForfeit ? TEXT("  /  FORFEIT") : TEXT("")));
-		})
-		.Font(UiFont(11, true))
-		.AutoWrapText(true)
-		.Justification(ETextJustify::Center)
-		.ColorAndOpacity_Lambda([this]()
-		{
-			const UFlickRankingSubsystem* Ranking = GetRankingSubsystem();
-			return FSlateColor(Ranking && Ranking->GetLastRatingUpdate().RatingDelta < 0 ? Orange : Brand);
-		})
 	];
 	ResultLayout->AddSlot().AutoHeight().Padding(0.0f, 22.0f, 0.0f, 0.0f)
 	[
@@ -1589,7 +1555,7 @@ EVisibility SFlickGameLayer::GetNextTurnVisibility() const
 
 FText SFlickGameLayer::GetRoundResultText() const
 {
-	if (FParse::Param(FCommandLine::Get(), TEXT("FlickRoundOverPreview"))) return FText::FromString(TEXT("PLAYER 2 TAKES IT"));
+	if (FParse::Param(FCommandLine::Get(), TEXT("FlickRoundOverPreview"))) return FText::FromString(TEXT("ORANGE WINS"));
 	const AFlickGameState* State = GetScoreboardGameState();
 	if (!State) return FText::GetEmpty();
 	if (State->bDraw) return FText::FromString(TEXT("ROUND DRAW"));
@@ -1598,44 +1564,15 @@ FText SFlickGameLayer::GetRoundResultText() const
 		const bool bPlayerWon = State->WinnerTeam == EFlickTeam::Player1;
 		return FText::FromString(State->bSeriesComplete
 			? bPlayerWon ? TEXT("YOU WIN") : TEXT("BOT WINS")
-			: bPlayerWon ? TEXT("YOU TAKE IT") : TEXT("BOT TAKES IT"));
+			: bPlayerWon ? TEXT("YOU WIN THE ROUND") : TEXT("BOT WINS THE ROUND"));
 	}
+	const bool bBlue = State->WinnerTeam == EFlickTeam::Player1;
 	if (State->ActiveMatchVariant == EFlickMatchVariant::Bob)
-	{
-		return FText::FromString(FString::Printf(TEXT("PLAYER %d CLEARS BOB"), GetTeamNumber(State->WinnerTeam)));
-	}
-	const TCHAR* WinnerLabel = State->PlayersPerTeam > 1 ? TEXT("TEAM") : TEXT("PLAYER");
-	return FText::FromString(State->bSeriesComplete
-		? FString::Printf(TEXT("%s %d WINS"), WinnerLabel, GetTeamNumber(State->WinnerTeam))
-		: FString::Printf(TEXT("%s %d TAKES IT"), WinnerLabel, GetTeamNumber(State->WinnerTeam)));
+		return FText::FromString(bBlue ? TEXT("BLUE CLEARS THE BOARD") : TEXT("ORANGE CLEARS THE BOARD"));
+	return FText::FromString(bBlue ? TEXT("BLUE WINS") : TEXT("ORANGE WINS"));
 }
 
-FText SFlickGameLayer::GetRoundScoreText() const
-{
-	if (FParse::Param(FCommandLine::Get(), TEXT("FlickRoundOverPreview"))) return FText::FromString(TEXT("SERIES   0  -  1"));
-	const AFlickGameState* State = GetScoreboardGameState();
-	if (State && State->ActiveMatchVariant == EFlickMatchVariant::Bob)
-	{
-		return FText::FromString(FString::Printf(
-			TEXT("POCKETED   %d  -  %d"),
-			State->StartingPiecesPerTeam - State->Player1ActivePieces,
-			State->StartingPiecesPerTeam - State->Player2ActivePieces));
-	}
-	if (!State)
-	{
-		return FText::GetEmpty();
-	}
-	if (State->bSeriesComplete && State->Player1RoundsWon == State->Player2RoundsWon)
-	{
-		return FText::FromString(FString::Printf(
-			TEXT("SERIES   %d  -  %d    |    POINTS   %d  -  %d"),
-			State->Player1RoundsWon,
-			State->Player2RoundsWon,
-			State->GetTeamScore(EFlickTeam::Player1),
-			State->GetTeamScore(EFlickTeam::Player2)));
-	}
-	return FText::FromString(FString::Printf(TEXT("SERIES   %d  -  %d"), State->Player1RoundsWon, State->Player2RoundsWon));
-}
+
 
 FText SFlickGameLayer::GetPieceCountText(const EFlickTeam Team) const
 {

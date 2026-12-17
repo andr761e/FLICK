@@ -137,8 +137,11 @@ for mask, channels, prop in [('Normal', (True, True, True, False), u.MaterialPro
     connect(finish, node, '')
     assert edit.connect_material_property(node, '', prop)
 
-# Only LEDs emit. SurfaceLift remains a compatible parameter, default zero;
-# neutral metal no longer supplies a constant fake white reflection.
+# RGB on the component follows the selected finish, independently of team.
+# Share it with the unlit portions of the face without extra material instances.
+spill = parameter('ReflectedAccent', u.LinearColor(0, .55, 1, 1))
+spill.set_editor_property('use_custom_primitive_data', True)
+spill.set_editor_property('primitive_data_index', 1)
 emission = edit.create_material_expression(material, u.MaterialExpressionCustom)
 emission.set_editor_property('output_type', u.CustomMaterialOutputType.CMOT_FLOAT3)
 emission.set_editor_property('code', r'''
@@ -149,21 +152,36 @@ float transmission = lerp(.58, 1.06, smoothstep(.10, .95, facing));
 float r = length(P.xy);
 // Differentiate the signed distance before squaring it. Opposite sides
 // of a narrow strip must not alternate between sharp and blurred cores.
-float d = P.z > 5. ? (r-38.85)/2.35 : (P.z+7.1)/.85;
+float d = P.z > 5. ? (r-38.85)/2.1 : (P.z+7.1)/.85;
 float width = fwidth(d);
 float invVariance = rcp(1.+.5*width*width);
 float core = exp(-d*d*2.35*invVariance)*sqrt(invVariance);
 float window = Lens * step(32.,r);
 float3 tint = pow(max(Team.rgb,0.),HuePurity);
-float3 glass = lerp(tint,1.,.19*core*window);
-float energy = lerp(1.,transmission,Lens)*lerp(1.,.49+1.01*core,window);
-float bevel = pow(1.-facing,3.) * Housing;
-return glass * Emission * energy + Base.rgb * SurfaceLift
-    + float3(.064,.087,.11)*bevel
-    + float3(.021,.028,.034) * Housing * smoothstep(4.,7.,P.z) * exp(-abs(r-24.8)*1.13);
+float3 glass = lerp(tint,1.,(P.z>5. ? .26 : .065)*core*window);
+float energy = lerp(1.,transmission,Lens)*lerp(1.,.27+1.38*core,window);
+float3 lit = glass * Emission * energy + Base.rgb * SurfaceLift;
+if (Emission > 0.) return lit;
+
+// Smoked insert with a soft reflection and coloured falloff from the halo.
+// The Standard disc uses Housing, the other eight use Core.
+float top = smoothstep(4.,7.,P.z);
+float insert = top * (1.-smoothstep(24.4,25.1,r)) * (Housing + Face);
+float3 accent = pow(max(Spill.rgb,0.),1.4);
+float rim = exp(-abs(r-24.7)*.78);
+float sheen = saturate(.5+.5*dot(P.xy/25.,normalize(float2(.7,.5)+.4*V.xy)));
+lit += insert * (float3(.021,.031,.042)*sheen*sheen + accent*(.155*rim+.245*Glow.r));
+// Grazing glints on the black shell and a reflected lower light guide.
+float wall = Housing * smoothstep(42.,44.,r);
+float3 refl = reflect(-V,normalize(N));
+float strip = pow(saturate(abs(refl.y)*.86+abs(refl.z)*.51),14.);
+lit += wall * (float3(.036,.054,.081)*strip + accent*.14*exp(-abs(P.z+7.1)*.92));
+lit += float3(.064,.087,.11)*pow(1.-facing,3.)*Housing;
+lit += Crown*top * accent*.075*exp(-abs(r-35.8)*1.18);
+return lit;
 ''')
 inputs = []
-for name in ['Team', 'Emission', 'Base', 'SurfaceLift', 'HuePurity', 'Lens', 'N', 'V', 'P', 'Housing']:
+for name in ['Team', 'Emission', 'Base', 'SurfaceLift', 'HuePurity', 'Lens', 'N', 'V', 'P', 'Housing', 'Face', 'Spill', 'Crown', 'Glow']:
     item = u.CustomInput()
     item.set_editor_property('input_name', name)
     inputs.append(item)
@@ -174,6 +192,8 @@ for node, name in [(parameter('TeamColor', u.LinearColor(0, .55, 1, 1)), 'Team')
                    (parameter('LEDHuePurity', 1.65), 'HuePurity'),
                    (parameter('DiffuserLens', 0.), 'Lens'),
                    (canonical, 'P'), (parameter('HousingEdge', 0.), 'Housing'),
+                   (parameter('SmokedInsert', 0.), 'Face'), (spill, 'Spill'), (turning, 'Crown'),
+                   (optics['emblem_spill'](material, canonical), 'Glow'),
                    (normal, 'N'),
                    (edit.create_material_expression(material, u.MaterialExpressionCameraVectorWS), 'V')]:
     connect(node, emission, name)
@@ -196,6 +216,7 @@ for role, name in assets.items():
     for key, value in [('Metallic', spec['metallic']), ('Roughness', spec['roughness']),
                        ('PuckEnvironmentResponse', {'Crown':.20, 'Edges':.19, 'Housing':.16}.get(role,.12)),
                        ('TurnedCrown', float(role == 'Crown')), ('HousingEdge', float(role == 'Housing')),
+                       ('SmokedInsert', float(role == 'Core')),
                        ('Specular', spec.get('specular', .5)),
                        ('Anisotropy', spec['anisotropy']), ('FinishColorScale', spec['color_scale']),
                        ('DiffuserLens', float(role == 'Diffuser')), ('FinishDetail', spec['detail']), ('FinishFaceCoating', spec.get('coat_center', 0.)), ('SurfaceLift', 0.)]:

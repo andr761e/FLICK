@@ -1,5 +1,5 @@
 """Import all nine Retro Arcade types, ten shared materials and their UI portraits.
-Run with Unreal's PythonScript commandlet after build_neon.py.
+Run with Unreal's PythonScript commandlet after build_retro_arcade.py.
 """
 import json
 import runpy
@@ -62,12 +62,31 @@ ops = param('OpsFinish',0.)
 panel_base = optics['optical_node'](parent, """
 float r = length(P.xy);
 float display = Matrix * step(6.,P.z) * step(30.,r) * step(r,37.5);
+if (Ops == 7.) {
+    // Paired lathe cuts follow the continuous Ops deck. Reduce their
+    // contrast with distance before the lines become subpixel.
+    float width = max(.13,.5*fwidth(r));
+    float d = min(abs(r-30.3),abs(r-37.1))/width;
+    return Base.rgb * (1.-.085*exp(-d*d)/width);
+}
 return lerp(Base.rgb,float3(.004,.012,.021),display);
-""", P=position, Base=base, Matrix=matrix)
+""", P=position, Base=base, Matrix=matrix, Ops=ops)
 prop(optics['brushed_ring'](parent,position,panel_base,param('TurnedCrown',0.)),u.MaterialProperty.MP_BASE_COLOR)
 lens=edit.create_material_expression(parent,u.MaterialExpressionCustom)
 lens.set_editor_property('output_type',u.CustomMaterialOutputType.CMOT_FLOAT1)
-lens.set_editor_property('code', 'float r=length(P.xy); float t=.5; if(P.z>6.) { if(r<15.) t=abs(r-10.075)/1.825; else if(r<28.) t=abs(r-26.35)/.72; else if(r>38.) t=abs(r-41.55)/2.05; } else if(P.z<-5.) t=abs(P.z+6.35)/.75; else t=abs(P.z+.75)/.8; return lerp(1.,.18+1.60*exp(-t*t*3.),Lens);')
+lens.set_editor_property('code', r"""
+float r=length(P.xy);
+float t=.5;
+if(P.z>6.) {
+    if(r<15.) t=(r-10.075)/1.825;
+    else if(r<28.) t=(r-26.35)/.72;
+    else if(r>38.) t=(r-41.55)/2.05;
+} else t = P.z < -5. ? (P.z+6.35)/.75 : (P.z+.75)/.8;
+float w=fwidth(t);
+float inv=rcp(1.+.55*w*w);
+float profile=.145+1.41*exp(-t*t*3.4*inv)*sqrt(inv);
+return lerp(1.,lerp(profile,.84,smoothstep(.72,2.,w)),Lens);
+""")
 inputs=[]
 for key in ['P','Lens']:
     ci=u.CustomInput();ci.set_editor_property('input_name',key);inputs.append(ci)
@@ -86,17 +105,14 @@ assert edit.connect_material_expressions(strength,'',emit,'B')
 # Local reflected LED colour in the neighboring metal, independent of arena
 # sliders. This approximates the near-field bounce at centimetre distances
 # that screen-space reflections cannot reliably resolve on a moving puck.
-bleed=edit.create_material_expression(parent,u.MaterialExpressionCustom)
-bleed.set_editor_property('output_type',u.CustomMaterialOutputType.CMOT_FLOAT3)
-bleed.set_editor_property('code', 'float r=length(P.xy); float face=step(6.,P.z)*Face; float deck=step(6.,P.z)*Deck; float pink=exp(-abs(r-26.35)*1.15)*(face*.42+deck*.23); float cyan=exp(-abs(r-11.9)*1.4)*face*.10*(1.-Center)+exp(-abs(r-39.3)*1.1)*deck*.06; return float3(1.,.001,.85)*pink+float3(.001,.7,1.)*cyan;')
-ci=[]
-for key in ['P','Face','Deck','Center']:
-    entry=u.CustomInput();entry.set_editor_property('input_name',key);ci.append(entry)
-bleed.set_editor_property('inputs',ci)
-center_mask=edit.create_material_expression(parent,u.MaterialExpressionComponentMask)
-for channel in ['r','g','b','a']:center_mask.set_editor_property(channel,channel=='g')
-assert edit.connect_material_expressions(uv_z,'',center_mask,'')
-for node,slot in [(center_mask,'Center'),(position,'P'),(param('FaceBleed',0.),'Face'),(param('DeckBleed',0.),'Deck')]:assert edit.connect_material_expressions(node,'',bleed,slot)
+face_bleed=param('FaceBleed',0.)
+bleed=optics['optical_node'](parent, """
+float r=length(P.xy);
+float top=step(6.,P.z);
+float pink=exp(-abs(r-26.35)*1.15)*(Face*.42+Deck*.23);
+float cyan=exp(-abs(r-39.3)*1.1)*Deck*.06;
+return top*(float3(1.,.001,.85)*pink+float3(.001,.7,1.)*cyan);
+""",P=position, Face=face_bleed, Deck=param('DeckBleed',0.))
 addition=edit.create_material_expression(parent,u.MaterialExpressionAdd)
 assert edit.connect_material_expressions(emit,'',addition,'A')
 assert edit.connect_material_expressions(bleed,'',addition,'B')
@@ -133,15 +149,15 @@ float hot = exp(-t*t*4.*variance)*sqrt(variance)*lens;
 // stencil ink and the tactical faceplate.
 if (Ops > 0.) {
     if (Ops == 1.) {
-        float3 tactical = Lit.rgb*lerp(1.,.23+.82*hot,lens);
-        return tactical + hot*float3(1.95,.49,.038);
+        float3 tactical = Lit.rgb*lerp(1.,.19+.88*hot,lens);
+        return tactical + hot*float3(2.85,.92,.105);
     }
     if (Ops == 2.) {
-        float2 weave = float2(P.x+P.y,P.x-P.y)*5.;
+        float2 weave = float2(P.x+P.y,P.x-P.y)*3.1;
         float filter = 1.-smoothstep(.65,2.7,max(fwidth(weave.x),fwidth(weave.y)));
         float thread = .5+.5*sin(weave.x)*sin(weave.y);
-        float bounce = .23*exp(-abs(r-26.35)*.87) + .08*exp(-abs(r-11.)*.62)*(1.-Center);
-        return Lit.rgb + float3(1.,.068,.004)*bounce + .008*thread*filter;
+        float bounce = .115*exp(-abs(r-26.35)*.87) + .35*Glow.r;
+        return Lit.rgb + float3(1.,.09,.006)*bounce + .014*thread*filter;
     }
     if (Ops == 3.) {
         // A hollow warning triangle centered on each of the two service plates.
@@ -151,9 +167,16 @@ if (Ops > 0.) {
         float ink = (1.-smoothstep(.13-aa,.13+aa,abs(edge-.88)))*step(43.,r);
         return Lit.rgb + ink*float3(1.05,.11,.004);
     }
-    return Lit.rgb + (Ops == 4. ? float3(.22,.081,.008) : float3(.115,.12,.125));
+    if (Ops == 6.) {
+        float d = (r-26.35)/.31;
+        float inv = rcp(1.+.45*fwidth(d)*fwidth(d));
+        return Lit.rgb * (.035+2.6*sqrt(inv)*exp(-d*d*inv));
+    }
+    if (Ops == 7.) return Lit.rgb + float3(.048,.007,.001)*exp(-abs(r-38.9));
+    if (Ops == 8.) return Lit.rgb * (r > 24. ? .42 : 1.);
+    return Lit.rgb + (Ops == 4. ? float3(.15,.06,.008) : float3(.08,.084,.093));
 }
-if (Matrix == 0.) return Lit.rgb;
+if (Matrix == 0.) return Lit.rgb + float3(.001,.79,1.)*.245*Glow.r*Face*top;
 float panel = Matrix * top * step(30.,r) * step(r,37.5);
 float2 cell = float2(atan2(P.y,P.x+.00001)*30.55775,(r-30.3)*.88235);
 float2 width = float2((length(ddx(P.xy))+length(ddy(P.xy)))*.46, fwidth(cell.y));
@@ -166,15 +189,17 @@ stripe = lerp(stripe,2.*fill,smoothstep(.35,1.,width));
 float lane = floor(cell.y);
 float segment = floor(cell.x);
 float detail = 1.-smoothstep(.38,1.05,max(width.x,width.y));
-float pattern = .78+.22*cos(segment*.785398+lane*1.57);
-float3 pixels = Tint.rgb * (.055 + 1.85*stripe.x*stripe.y*lerp(.8,pattern,detail));
+float beat = .5+.5*cos(segment*.785398+lane*1.57);
+float pattern = .32+.82*beat;
+float3 pixels = Tint.rgb * (.028 + 1.36*stripe.x*stripe.y*lerp(.73,pattern,detail));
 if (Locker > .5) {
     float chase = saturate(cos(segment*.09817477-Clock*1.65+lane*.18));
     pixels *= .92+.36*chase*chase*chase;
 }
-float3 arcade = Lit.rgb + hot*Matrix*float3(.75,.85,1.);
+float3 arcade = Lit.rgb + hot*Matrix*float3(.73,.93,1.1);
 return lerp(arcade,pixels,panel);
-""", P=position, Matrix=matrix, Ops=ops, Lit=reflected, Tint=tint, Center=center_mask,
+""", P=position, Matrix=matrix, Ops=ops, Lit=reflected, Tint=tint,
+    Face=face_bleed, Glow=optics['emblem_spill'](parent, position, arcade=True),
     Locker=locker, Clock=edit.create_material_expression(parent,u.MaterialExpressionTime))
 prop(display,u.MaterialProperty.MP_EMISSIVE_COLOR)
 # Derivative-filtered fine grain. The geometry's UVs are planar metres; the
@@ -213,7 +238,12 @@ options.static_mesh_import_data.normal_generation_method=u.FBXNormalGenerationMe
 options.static_mesh_import_data.combine_meshes=True;options.static_mesh_import_data.auto_generate_collision=False;options.static_mesh_import_data.generate_lightmap_u_vs=False;options.static_mesh_import_data.normal_import_method=u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS
 report=[]
 types = ['Standard','Heavy','Striker','Grippy','Slider','Blocker','Compact','Bouncer','Toppler']
-for archetype in ([] if '-FlickMaterialsOnly' in u.SystemLibrary.get_command_line() else types):
+if globals().get('puck_class'):
+    assert puck_class in types, puck_class
+    types = [puck_class]
+if any(flag in u.SystemLibrary.get_command_line() for flag in ('-FlickMaterialsOnly','-FlickFinishOnly')):
+    types = []
+for archetype in types:
     spec=json.loads((source/f'manifests/{archetype.lower()}.json').read_text())
     job=u.AssetImportTask();job.filename=str(source/f'exports/{archetype}.fbx');job.destination_path=dest;job.destination_name=spec['asset'];job.automated=True;job.replace_existing=True;job.replace_existing_settings=True;job.save=True;job.options=options;job.factory=u.FbxFactory()
     assets.import_asset_tasks([job]);mesh=u.load_asset(dest+'/'+spec['asset']);assert isinstance(mesh,u.StaticMesh)
@@ -230,15 +260,9 @@ for archetype in ([] if '-FlickMaterialsOnly' in u.SystemLibrary.get_command_lin
     # above still guarantees a newly imported visual asset has no simple collision.
     bounds=mesh.get_bounds();assert abs(bounds.box_extent.x*2-spec['dimensions_cm'][0])<.3 and abs(bounds.box_extent.z*2-spec['dimensions_cm'][2])<.15,str(bounds)
     u.EditorAssetLibrary.save_loaded_asset(mesh)
-    for view in ['','Locker','Presentation','Hero','ProfileCutout']:
-        png=root/'AssetDevelopment/UI/PuckThumbnails'/view/f'{archetype}_6.png'
-        if not png.exists():continue
-        folder='/Game/UI/PuckThumbnails'+('/'+view if view else '')
-        j=u.AssetImportTask();j.filename=str(png);j.destination_path=folder;j.destination_name=f'T_Puck_{archetype}_6';j.automated=True;j.replace_existing=True;j.save=True
-        assets.import_asset_tasks([j]);tex=u.load_asset(folder+f'/T_Puck_{archetype}_6')
-        tex.set_editor_property('lod_group',u.TextureGroup.TEXTUREGROUP_UI);tex.set_editor_property('compression_settings',u.TextureCompressionSettings.TC_BC7);tex.set_editor_property('srgb',True);tex.set_editor_property('max_texture_size',1024);tex.set_editor_property('never_stream',False)
-        u.EditorAssetLibrary.save_loaded_asset(tex)
     report.append(dict(archetype=archetype,mesh=mesh.get_path_name(),triangles=mesh.get_num_triangles(0),vertices=mesh.get_num_vertices(0),materials=len(mesh.get_editor_property('static_materials')),bounds=str(bounds)))
 if report:
-    (root/'Saved/RetroArcadeImportReport.json').write_text(json.dumps(report,indent=2))
+    runpy.run_path(str(root/'Tools/Import-FlickRetroArcadePortraits.py'))
+    if not globals().get('puck_class'):
+        (root/'Saved/RetroArcadeImportReport.json').write_text(json.dumps(report,indent=2))
 u.log('RETRO_ARCADE_IMPORT_COMPLETE '+str(report))

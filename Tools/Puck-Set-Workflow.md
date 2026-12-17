@@ -26,6 +26,36 @@ Render Standard, Heavy, Striker, Grippy, Slider, Blocker, Compact, Bouncer and T
 
 Match camera, target, model orientation, grounding, scale and framing to an existing skin of the SAME archetype. Keep consistent studio illumination, a dark reflective floor for opaque portraits, controlled neon bloom, readable dark faces and metallic highlights. Inspect at actual card size; tiny luminous details may need a simpler approved design. Do not bake labels, ownership ticks or UI frames into portraits.
 
+## Rebuild the three existing finishes
+
+The six Standard colours share each class mesh. Retro Arcade takes its emblem
+outlines from the Classic Blue exports. Midnight Ops uses the finished Retro
+Arcade Blender scenes for chassis dimensions and insignia. Build in that order.
+The shared light mask follows the C++ archetype order. Primitive data slot 0
+controls the locker effect, slots 1–4 carry the Standard tint and slot 5 selects
+the mask tile.
+
+Run from the project root using the installed Blender and Unreal executables.
+This sequence leaves the existing Standard portraits alone.
+
+```powershell
+$blender = 'C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe'
+$editor = 'C:/Program Files/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor-Cmd.exe'
+foreach ($kind in 'Standard','Heavy','Striker','Grippy','Slider','Blocker','Compact','Bouncer','Toppler') {
+    & $blender -b --factory-startup --python-exit-code 1 --python AssetDevelopment/Pucks/RetroArcade/scripts/build_retro_arcade.py -- --archetype $kind --portraits
+    if ($LASTEXITCODE) { throw "Retro Arcade build failed for $kind" }
+}
+& $blender -b --factory-startup --python-exit-code 1 --python AssetDevelopment/Pucks/MidnightOps/build.py
+if ($LASTEXITCODE) { throw 'Midnight Ops build failed' }
+& $blender -b --factory-startup --python-exit-code 1 --python Tools/Bake-FlickEmblemSpill.py
+if ($LASTEXITCODE) { throw 'Emblem bake failed' }
+& $editor "$PWD/FLICK.uproject" -run=pythonscript "-script=$PWD/Tools/Refresh-FlickPuckCollections.py" -FlickRebuildCollections -FlickSkipStandardPortraits -FlickRebakeEmblems -unattended -nop4 -nosplash
+```
+
+For material adjustments alone, use the editor command with just
+`-FlickFinishOnly` in place of the three `-Flick...` switches. Add
+`-FlickRebakeEmblems` when the source mask has changed.
+
 ## Retro Arcade portrait-only refresh
 
 This path updates images without exporting geometry or rebuilding materials:

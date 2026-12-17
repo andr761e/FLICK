@@ -72,6 +72,10 @@ bool FFlickPracticeTest::RunTest(const FString& Parameters)
 			TestEqual(TEXT("Challenge number advances correctly"), Practice->GetChallengeNumber(), Shot + 1);
 			TestEqual(TEXT("Physics radius unchanged across difficulty"), Mode->Pieces[0]->GetPieceRadius(), Radius);
 			TestEqual(TEXT("Practice marker never collides"), Practice->Marker->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
+			Mode->UpdateShotClock();
+			TestFalse(TEXT("No practice timeout"), State->bShotClockActive);
+			Mode->ExpireCurrentShot();
+			TestEqual(TEXT("Practice keeps blue active"), State->CurrentTeam, EFlickTeam::Player1);
 			TestTrue(TEXT("Assigned shooter selectable"), Mode->CanSelectPiece(Mode->Pieces[0]));
 			for (int32 Other = 1; Other < Mode->Pieces.Num(); ++Other)
 				TestFalse(TEXT("Targets and friendly guards cannot be selected"), Mode->CanSelectPiece(Mode->Pieces[Other]));
@@ -131,6 +135,10 @@ bool FFlickPracticeTest::RunTest(const FString& Parameters)
 	Mode->bNetworkMatchRequested = false; Practice->Stop();
 	TestFalse(TEXT("Stopping exits practice"), Mode->IsPracticeMode()); TestNull(TEXT("Stopping removes marker"), Practice->Marker.Get());
 	Mode->SetupTutorialStage(0);
+	Mode->UpdateShotClock();
+	TestFalse(TEXT("Tutorial has no turn timer"), State->bShotClockActive);
+	Mode->ExpireCurrentShot();
+	TestEqual(TEXT("Tutorial keeps blue active"), State->CurrentTeam, EFlickTeam::Player1);
 	TestTrue(TEXT("Original guided tutorial remains usable"), Mode->IsTutorialMode() && !Mode->IsPracticeMode() && Mode->Pieces.Num() == 2);
 	World->DestroyWorld(false); GEngine->DestroyWorldContext(World);
 
@@ -174,6 +182,11 @@ bool FFlickPracticeTest::RunTest(const FString& Parameters)
 				const float Power = Category == 0 ? (LowPower + HighPower) * .5f : .12f + Attempt * (Category == 3 ? .02f : .08f);
 				if (!TestTrue(TEXT("Practice launch accepted through normal gameplay"), Mode->TryLaunchPiece(Shooter, Direction, Power))) break;
 				for (int32 Frame = 0; Frame < 1800 && State->MatchPhase == EFlickMatchPhase::ResolvingPhysics; ++Frame) Step();
+				if (Category == 1)
+				{
+					TestEqual(TEXT("Knockout resolution leaves dividers down"), Mode->TestArenaActor->GetRaisedDividerMask(), uint16(0));
+					TestFalse(TEXT("No queued divider after knockout"), Mode->TestArenaActor->HasMovingDividers());
+				}
 				bSolved = Practice->GetResult(0) == 1;
 				if (!bSolved && Category == 0)
 				{

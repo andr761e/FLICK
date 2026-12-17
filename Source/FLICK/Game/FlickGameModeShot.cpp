@@ -100,7 +100,7 @@ void AFlickGameMode::UpdateShotClock()
 	const bool bClockPhase = FlickGameState
 		&& (FlickGameState->MatchPhase == EFlickMatchPhase::Aiming
 			|| FlickGameState->MatchPhase == EFlickMatchPhase::KickoffPlanning);
-	if (!FlickGameState || IsFreePlayTraining()
+	if (!FlickGameState || IsFreePlayTraining() || IsTutorialMode()
 		|| FrontendScreen != EFlickFrontendScreen::Playing || !bClockPhase)
 	{
 		ResetShotClock();
@@ -165,7 +165,7 @@ void AFlickGameMode::UpdateShotClock()
 void AFlickGameMode::ExpireCurrentShot()
 {
 	AFlickGameState* FlickGameState = GetFlickGameState();
-	if (!FlickGameState || IsFreePlayTraining()
+	if (!FlickGameState || IsFreePlayTraining() || IsTutorialMode()
 		|| FlickGameState->CurrentTeam == EFlickTeam::None
 		|| (FlickGameState->MatchPhase != EFlickMatchPhase::Aiming
 			&& FlickGameState->MatchPhase != EFlickMatchPhase::KickoffPlanning))
@@ -605,7 +605,7 @@ bool AFlickGameMode::ExecuteValidatedLaunch(
 	AdvanceCompletedPlayerTurn(ShootingTeam, ShootingPlayerSlot);
 	Piece->SetSelected(false);
 	Piece->SetHovered(false);
-	Piece->Launch(Direction, NormalizedPower, MaxLaunchSpeed);
+	ReplayShot.SpeedCmPerSecond = Piece->Launch(Direction, NormalizedPower, MaxLaunchSpeed);
 	AchievementTracker->ShotLaunched(Piece);
 	if (IsPracticeMode() && GetGameInstance())
 		if (auto* A = GetGameInstance()->GetSubsystem<UFlickAchievementSubsystem>()) A->RecordPracticeShot();
@@ -797,7 +797,7 @@ void AFlickGameMode::ReleaseKickoffShots()
 		FlickGameState->RecordPlayerShot(Shot.Team, Shot.PlayerSlot);
 		Piece->SetSelected(false);
 		Piece->SetHovered(false);
-		Piece->Launch(Shot.Direction, Shot.Power, MaxLaunchSpeed);
+		ReplayShot.SpeedCmPerSecond = Piece->Launch(Shot.Direction, Shot.Power, MaxLaunchSpeed);
 		AchievementTracker->ShotLaunched(Piece);
 		if (AudioDirector)
 		{

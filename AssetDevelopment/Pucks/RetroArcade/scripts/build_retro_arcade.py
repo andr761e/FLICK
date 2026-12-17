@@ -2,7 +2,7 @@
 
 Uses the supplied FLICK_neon_puck.py design vocabulary; rebuilt proportions,
 segmentation and LED layout follow the user's reference. Run in Blender:
-  blender -b --python .../build_neon.py -- [--render] [--portraits]
+  blender -b --python .../build_retro_arcade.py -- --archetype Heavy [--render] [--portraits]
 Only this set's authoring/export files are written. No existing skins are edited.
 """
 import bpy, math, json, sys, argparse
@@ -12,6 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 p = argparse.ArgumentParser(); p.add_argument('--render', action='store_true'); p.add_argument('--portraits', action='store_true'); p.add_argument('--archetype', default='Standard', choices=['Standard','Heavy','Striker','Grippy','Slider','Blocker','Compact','Bouncer','Toppler'])
 args = p.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
 NAME=args.archetype
+bpy.context.preferences.filepaths.save_version=0
+braced=NAME in ('Heavy','Toppler','Grippy')
 SCALES={'Standard':(1.,1.),'Heavy':(1.08,1.18),'Striker':(.92,.82),'Grippy':(1.,1.),'Slider':(1.,1.),'Blocker':(1.18,.92),'Compact':(.8,.9),'Bouncer':(.96,.9),'Toppler':(1.,1.35)}
 RS,HS=SCALES[NAME]
 bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False)
@@ -150,79 +152,70 @@ profile_arc('Recessed halo socket wall',[(25.6,17.1),(27.6,17.1),(27.6,18.25),
     (27.1,18.50),(25.6,18.0)],0,360,black,.08)
 torus('Continuous neon magenta halo',26.35,.72,18.30,pink)
 torus('Inner halo tracing edge',25.75,.12,18.12,pinklo)
-def glyph_polygon(name,points):
-    # Solid cyan inlays are geometry, so no decal/texture dependency or z fighting.
-    if sum(points[i][0]*points[(i+1)%len(points)][1]-points[(i+1)%len(points)][0]*points[i][1] for i in range(len(points)))<0:points=list(reversed(points))
-    n=len(points);vs=[(x*.01,y*.01,z*.01) for z in [17.38,17.65] for x,y in points]
-    fs=[tuple(reversed(range(n))),tuple(range(n,2*n))]
-    fs.extend((i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n))
-    return bevel(mesh(name,vs,fs,cyanlo),.07)
-
-def glyph_stroke(name,points,width):
-    left=[];right=[]
-    for i,(x,y) in enumerate(points):
-        before=points[max(0,i-1)];after=points[min(len(points)-1,i+1)]
-        dx,dy=after[0]-before[0],after[1]-before[1];length=math.hypot(dx,dy)
-        nx,ny=-dy/length*width/2,dx/length*width/2
-        left.append((x+nx,y+ny));right.append((x-nx,y-ny))
-    return glyph_polygon(name,left+list(reversed(right)))
-
-def glyph_dot(x,y,r):
-    o=disc('Cyan emblem dot',r,17.38,17.65,cyanlo,.08);o.location.x=x*.01;o.location.y=y*.01
-
+# Take the actual class insignia from the Standard FBX. Correct for each
+# source diameter before the class chassis is scaled below. Midnight Ops
+# inherits the same inlay from this scene, including the solid Blocker core.
+# Rebuild circular strokes at the measured radii with regular quads. The
+# source's large concave caps and pinholes triangulate into slivers in FBX.
 if NAME=='Standard':
-    ring('Center target socket',8.0,12.1,17.25,17.4,black,.07)
-    ring('Central cyan target',8.25,11.9,17.4,17.68,cyan,.13)
+    ring('Center target socket',7.55,11.4,17.25,17.4,black,.07)
+    ring('Central cyan target',7.7,11.2,17.4,17.68,cyan,.13)
 elif NAME=='Compact':
-    ring('Compact precision ring',3.8,6.5,17.38,17.65,cyanlo,.10)
-elif NAME=='Heavy':
-    glyph_polygon('Barbell shaft',[(-8,-1.3),(8,-1.3),(8,1.3),(-8,1.3)])
-    for side in [-1,1]:
-        x=side*9.4
-        glyph_polygon('Heavy weight block',[(x-1.9,-6),(x+1.9,-6),(x+1.9,6),(x-1.9,6)])
-        x=side*13.4
-        glyph_polygon('Barbell outer collar',[(x-1,-3.7),(x+1,-3.7),(x+1,3.7),(x-1,3.7)])
-elif NAME=='Striker':
-    ring('Striker crosshair ring',6.5,8.,17.38,17.65,cyanlo,.07)
-    glyph_dot(0,0,1.7)
-    for a in [0,90,180,270]:
-        glyph_stroke('Crosshair arm',[(r*math.cos(math.radians(a)),r*math.sin(math.radians(a))) for r in [7.8,13.5]],1.7)
-elif NAME=='Slider':
-    for x in [-10,0,10]:
-        glyph_polygon('Slider triple chevron',[(x-5,-7),(x+3,0),(x-5,7),(x-1,7),(x+7,0),(x-1,-7)])
-elif NAME=='Toppler':
-    for y in [5,-3]:
-        glyph_polygon('Toppler stacked chevron',[(-10,y-2),(0,y+6),(10,y-2),(5,y-2),(0,y+2),(-5,y-2)])
-    glyph_polygon('Toppler base dash',[(-3,-12),(3,-12),(3,-10),(-3,-10)])
-elif NAME=='Blocker':
-    for r in [8.1,12.8]:
-        # Closed annular mesh, not a capped stroke: no seam at the last corner.
-        n=6
-        vs=[xyz(radius,30+60*i,z) for z in [17.38,17.65] for radius in [r-.825,r+.825] for i in range(n)]
-        fs=[]
-        for j in range(n):
-            k=(j+1)%n
-            fs.extend([(j,k,n+k,n+j),(2*n+j,3*n+j,3*n+k,2*n+k),
-                (j,2*n+j,2*n+k,k),(n+j,n+k,3*n+k,3*n+j)])
-        bevel(mesh('Blocker closed double hexagon',vs,fs,cyanlo),.07)
-elif NAME=='Grippy':
-    glyph_polygon('Grippy angular grip emblem',[(-15,-6),(-7,5),(-4,2),(0,10),(8,1),(10,4),(16,-6),(4,1),(1,-2),(-2,3),(-5,-1)])
-elif NAME=='Bouncer':
-    glyph_dot(0,7,2.7)
-    for side in [-1,1]:
-        pts=[]
-        for i in range(16):
-            t=i/15;pts.append((side*(2*(1-t)**2+7*2*t*(1-t)+15*t*t),-8*(1-t)**2+1*2*t*(1-t)+1*t*t))
-        glyph_stroke('Bouncer curved rebound wing',pts,2.4)
+    ring('Compact target',4.7,9.,17.38,17.65,cyanlo,.06)
+else:
+    if NAME=='Striker':
+        ring('Sight ring',8.6,10.7,17.38,17.61,cyanlo,.05)
+        disc('Sight centre',2.5,17.38,17.61,cyanlo,.05)
+    if NAME=='Bouncer':
+        disc('Bounce dot',4.7,17.38,17.65,cyanlo,.05).location.y=.057
+    bpy.ops.import_scene.fbx(filepath=str(ROOT.parent/'ClassicBlue'/'exports'/(NAME+'.fbx')))
+    source,=[obj for obj in bpy.context.selected_objects if obj.type=='MESH']
+    scale=.90/source.dimensions.x
+    coords={}
+    faces=[]
+    for poly in source.data.polygons:
+        if 'cyan center emblem' not in source.data.materials[poly.material_index].name.lower():continue
+        if NAME in ('Bouncer','Striker'):
+            corners=[(source.matrix_world@source.data.vertices[i].co)*scale for i in poly.vertices]
+            if NAME=='Bouncer' and all(math.hypot(p.x,p.y-.057)<.048 for p in corners):continue
+            # Only the four sight bars have corners at these two radii.
+            if NAME=='Striker' and not all(round(math.hypot(p.x,p.y)*1000) in (76,165) for p in corners):continue
+        faces.append(tuple(coords.setdefault(index,len(coords)) for index in poly.vertices))
+    assert faces,NAME
+    points=[source.matrix_world@source.data.vertices[index].co for index in coords]
+    bottom=min(v.z for v in points)
+    span=max(v.z for v in points)-bottom
+    inlay=[(v.x*scale,v.y*scale,.1738+.0027*(v.z-bottom)/max(span,.00001)) for v in points]
+    symbol=mesh(NAME+' class inlay',inlay,faces,cyanlo)
+    if NAME=='Bouncer':
+        # Spread the long curved wing caps across the stroke. Ear clipping
+        # alone creates narrow triangles converging on one point of the arc.
+        import bmesh
+        bm=bmesh.new()
+        bm.from_mesh(symbol.data)
+        bmesh.ops.triangulate(bm,faces=[f for f in bm.faces if len(f.verts)>4],ngon_method='BEAUTY')
+        bm.to_mesh(symbol.data)
+        bm.free()
+    bpy.data.objects.remove(source,do_unlink=True)
 # Large outer diffusers in the reference: four broad cyan arcs, yellow end caps,
 # with only four substantial clamp blocks rather than a uniform picket fence.
-tiles=[(-180,-160,cyan),(-159,-145,yellow),(-133,-65,cyan),(-60,-38,yellow),(-34,16,cyan),(17,27,yellow),(35,59,yellow),(64,130,cyan),(141,155,yellow),(157,180,cyan)]
+tiles=[(-180,-158,cyan),(-157,-145,yellow),(-134,-65,cyan),(-63,-40,yellow),
+       (-29,23,cyan),(24,29,yellow),(40,62,yellow),(64,134,cyan),(145,157,yellow),(158,180,cyan)]
+if NAME in ('Blocker','Slider'):
+    tiles=[(-180,-145,cyan),(-134,-65,cyan),(-64,-56,pink),(-55,-40,yellow),
+           (-29,-20,pink),(-19,19,cyan),(20,29,pink),(40,55,yellow),(56,64,pink),
+           (65,134,cyan),(145,180,cyan)]
+if braced:
+    # One uninterrupted window between each pair of load-bearing shoes.
+    front=yellow if NAME=='Toppler' else cyan
+    tiles=[(-180,-153,front),(-136,-44,cyan),(-27,-20,yellow),(-19.5,19.5,front),
+           (20,27,yellow),(44,136,cyan),(153,180,front)]
 for i,(a,b,m) in enumerate(tiles):
     arc('Recessed outer lens bezel',39.1,44.08,F+a-.35,F+b+.35,18.2,19.1,hull,.15)
     profile_arc('Convex glass cyan / yellow diffuser',[(39.5,18.55),(43.6,18.55),
         (43.6,19.10),(43.2,19.58),(42.1,19.91),(40.9,19.91),(39.8,19.58),(39.5,19.1)],F+a,F+b,m,.10)
 # Raised clamp plates with slot lights at rear corners, and cyan fasteners in front.
-for i,a in enumerate([-140,-34,34,140]):
+for i,a in enumerate([] if braced else [-140,-34,34,140]):
     arc('Radial armored clamp',37.8,44.2,F+a-5,F+a+5,19.0,20.10,hull,.12)
     if abs(a)>100:arc('Clamp inset magenta slot',39.25,39.75,F+a-3.1,F+a+3.1,20.10,20.15,pink,.035)
     else:
@@ -259,7 +252,7 @@ for bay in range(16):
     mid=F+bay*22.5
     arc('Segmented black side fascia',44.02,44.63,mid-10.9,mid+10.9,4.0,15.85,hull,.12)
     if bay%4!=0:arc('Fine upper side highlight',44.62,44.76,mid-10.7,mid+10.7,15.65,15.83,edge,.02)
-    if bay in [0,8]:continue
+    if bay in [0,8] or (braced and bay in [1,7,9,15]):continue
     if bay in [3,4,5,11,12,13]:
         for col in range(5):
             a=mid-10.0+col*4.0
@@ -276,6 +269,22 @@ for bay in range(16):
                 z=4.7+row*.635
                 quad(cyanlo,[xyz(44.78,a,z),xyz(44.78,a+.64,z),
                     xyz(44.78,a+.64,z+.48),xyz(44.78,a,z+.48)])
+if braced:
+    # A matrix readout replaces the shield between the steel pillars. The
+    # chequer fades into smaller signal dots towards the centre of each bay.
+    for angle in [F,F+180]:
+        for column in range(16):
+            for row in range(4):
+                if (column+row)%2:continue
+                divisions=3 if 3<=column<=10 else 1
+                for x in range(divisions):
+                    for y in range(divisions):
+                        a=angle-24+(column+x/divisions)*3
+                        b=a+2.42/divisions
+                        z=5.1+(row+y/divisions)*2.5
+                        h=1.99/divisions
+                        led=pinklo if 6<=column<=10 else cyanlo
+                        quad(led,[xyz(44.81,a,z),xyz(44.81,b,z),xyz(44.81,b,z+h),xyz(44.81,a,z+h)])
 for m,(vs,fs) in batches.items():
     o=mesh('LED matrix '+m.name,vs,fs,m)
     colors=o.data.color_attributes.new(name='ArcadeTint',type='FLOAT_COLOR',domain='CORNER')
@@ -285,7 +294,9 @@ for m,(vs,fs) in batches.items():
         for loop in poly.loop_indices:colors.data[loop].color=(value,value,value,1)
 
 # Continuous cyan base interrupted by a yellow center and magenta detail.
-for a,b,m in [(-180,-22,cyan),(-21,-12,pink),(-11,11,yellow),(12,21,pink),(22,180,cyan)]:
+waist=[(-180,-22,cyan),(-21,-12,pink),(-11,11,yellow),(12,21,pink),(22,180,cyan)]
+if braced:waist=[(-180,-145,cyan),(-144,-36,yellow),(-35,35,cyan),(36,144,yellow),(145,180,cyan)]
+for a,b,m in waist:
     arc('Lower glass neon waistline',44.65,44.96,F+a,F+b,2.9,4.4,m,.12)
 # Front shield is a true trapezoid on the curved fascia, with stepped side caps.
 def shield(a,zbottom,ztop,width_top,width_bottom,ri,ro,m):
@@ -302,7 +313,7 @@ def shield(a,zbottom,ztop,width_top,width_bottom,ri,ro,m):
     for poly in o.data.polygons:poly.use_smooth=True
     return bevel(o,.09)
 
-for a in [0,180]:
+for a in ([] if braced else [0,180]):
     shield(a,4.2,14.7,26,19,44.5,45.0,black)
     shield(a,4.8,14.0,24.7,18.1,44.8,45.04,hull)
     arc('Front magenta display bezel',44.92,45.08,F+a-9.4,F+a+9.4,8.1,10.4,black,.09)
@@ -320,20 +331,31 @@ for da,z in [(-19,13.4),(19,13.4),(-15,5.25),(15,5.25)]:
         o.rotation_euler=Vector((math.cos(math.radians(angle)),math.sin(math.radians(angle)),0)).to_track_quat('Z','Y').to_euler()
 # Type-specific construction from the set reference. All details stay inside
 # the same class-scaled visual envelope; none are collision or simulation pieces.
-if NAME in ['Heavy','Toppler','Grippy']:
+if braced:
+    # Wrap the shoe over the shoulder. A narrow bright reveal separates the
+    # faceplate from its isolator even when viewed nearly edge-on.
+    width={'Toppler':5.2,'Heavy':7.4,'Grippy':5.8}[NAME]
     for a in [-145,-35,35,145]:
-        if NAME=='Heavy':
-            shield(a,2.7,18.4,5.8,5.8,44.45,45.08,metal)
-            shield(a,3.2,17.8,4.6,4.6,44.95,45.12,hull)
-        elif NAME=='Toppler':
-            shield(a,2.7,18.5,4.8,4.8,44.50,45.12,hull)
-            shield(a,3.4,17.8,3.5,3.5,45.10,45.13,metal)
+        angle=F+a
+        profile_arc('Recessed saddle',[(44,1),(45.22,1),(45.22,18.5),(44,19.86),
+                    (38,19.86),(38,18.25),(44,17.6)],angle-width-1,angle+width+1,black,.12)
+        profile_arc('Folded steel rail',[(44.85,1.3),(45.46,1.3),(45.9,1.95),(45.9,17.9),
+                    (45.65,18.65),(44.25,20.05),(43.5,20.3),(38.55,20.3),
+                    (38.55,19.56),(44.85,17.65)],angle-width,angle+width,edge,.15)
+        arc('Inset gunmetal grip',45.78,45.99,angle-width+.72,angle+width-.72,2.2,17.85,metal,.08)
+        if NAME=='Grippy':
+            for z in [7,8.5,10,11.5,13]:
+                arc('Grip ribs',45.95,46.13,angle-4,angle+4,z,z+.65,black,.06)
         else:
-            shield(a,3.4,17.5,5.0,5.0,44.6,45.12,black)
-            for z in [5,7.5,10,12.5,15]:
-                arc('Grippy ribbed rubber grip',44.9,45.13,F+a-4,F+a+4,z,z+.45,hull,.05)
-        for z in [4.5,16.5]:
-            arc('Brace magenta status notch',45.12,45.14,F+a-1.8,F+a+1.8,z,z+.38,pinklo,.035)
+            arc('Status bar',45.95,46.09,angle-2,angle+2,9.3,10.15,pink,.05)
+        for z in [4.45,15.55]:
+            for radius,depth,matl in [(.87,46.03,black),(.56,46.14,edge),(.30,46.24,hull)]:
+                bolt=disc('Captive fastener',radius,-.07,.07,matl,0)
+                bolt.location=xyz(depth,angle,z)
+                bolt.rotation_euler=Vector(xyz(1,angle,0)).to_track_quat('Z','Y').to_euler()
+        for radius,z,matl in [(.91,20.34,black),(.57,20.42,metal)]:
+            bolt=disc('Crown socket',radius,z-.06,z+.06,matl,0)
+            bolt.location.x,bolt.location.y=xyz(41,angle,z)[:2]
 elif NAME=='Blocker':
     ring('Blocker reinforced low guard',44.6,45.,4.6,5.15,edge,.08)
     for a in [-120,-60,60,120]:
@@ -385,7 +407,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from mesh_cleanup import clean_export_mesh
 clean_export_mesh(puck)
 bpy.ops.export_scene.fbx(filepath=str(ROOT/f'exports/{NAME}.fbx'),use_selection=True,object_types={'MESH'},add_leaf_bones=False,axis_forward='-Y',axis_up='Z',mesh_smooth_type='FACE',use_tspace=False)
-manifest=dict(archetype=NAME,canonical_scale=[1/RS,1/RS,1/HS],asset=puck.name,dimensions_cm=[round(v*100,3) for v in puck.dimensions],triangles=sum(len(p.vertices)-2 for p in puck.data.polygons),materials=SPEC)
+manifest=dict(archetype=NAME,canonical_scale=[1/RS,1/RS,1/HS],asset=puck.name,dimensions_cm=[round(v*100,3) for v in puck.dimensions],triangles=sum(len(p.vertices)-2 for p in puck.data.polygons),materials=SPEC,zero_area_cleanup=True)
 (ROOT/f'manifests/{NAME.lower()}.json').write_text(json.dumps(manifest,indent=2))
 # Product studio also supports source portraits, with the exact game mesh.
 scene.render.engine='CYCLES';scene.cycles.samples=80;scene.cycles.use_denoising=True

@@ -8,10 +8,10 @@
   "asset": "SM_Puck_Grippy_RetroArcade",
   "dimensions_cm": [
     90.0,
-    90.28,
+    89.992,
     20.0
   ],
-  "triangles": 140988,
+  "triangles": 130820,
   "materials": {
     "RetroArcade_Housing": {
       "base": [

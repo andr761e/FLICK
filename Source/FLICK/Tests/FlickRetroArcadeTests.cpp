@@ -84,6 +84,11 @@ bool FFlickRetroArcadeTest::RunTest(const FString& Parameters)
         {
             Piece->SetPuckSkin(Skin);
             TestTrue(TEXT("All standard palettes share the class mesh"),Visual->GetStaticMesh()==Classic);
+            const auto& Data = Visual->GetCustomPrimitiveData().Data;
+            const FLinearColor Tint = GetPuckSkinColor(Skin);
+            TestTrue(TEXT("Glass uses this class's emblem light mask"), Data.IsValidIndex(5) && Data[5] == Type);
+            TestTrue(TEXT("Reflected rim light follows the equipped palette after a skin swap"),
+                Data.IsValidIndex(3) && Data[1] == Tint.R && Data[2] == Tint.G && Data[3] == Tint.B);
         }
         Piece->SetPuckSkin(0);
         TestTrue(TEXT("Unequipping restores each class original art"),Visual->GetStaticMesh()==Classic);

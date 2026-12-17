@@ -115,6 +115,20 @@ namespace FlickVisualSettings
 		GConfig->Flush(false, GGameUserSettingsIni);
 	}
 
+	bool UsesMph()
+	{
+		bool bEnabled = false;
+		if (GConfig) GConfig->GetBool(Section, TEXT("ReplaySpeedMPH"), bEnabled, GGameUserSettingsIni);
+		return bEnabled;
+	}
+
+	void SetUsesMph(bool bEnabled)
+	{
+		if (!GConfig) return;
+		GConfig->SetBool(Section, TEXT("ReplaySpeedMPH"), bEnabled, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+
 	bool IsFpsVisible()
 	{
 		bool bVisible = false;

@@ -53,6 +53,11 @@ TSharedRef<SWidget> SFlickGameLayer::BuildSettings()
 			})
 			[SNew(STextBlock).Text_Lambda([Getter, Label]() { return Label(Getter()); }).Font(UiFont(10, true)).ColorAndOpacity(Paper)];
 	};
+	static TArray<TSharedPtr<int32>> SpeedUnits = {MakeShared<int32>(0), MakeShared<int32>(1)};
+	const auto SpeedSelector = MakeHoverSelector(SpeedUnits,
+		[]() { return FlickVisualSettings::UsesMph() ? 1 : 0; },
+		[](int32 Unit) { FlickVisualSettings::SetUsesMph(Unit == 1); },
+		[](int32 Unit) { return FText::FromString(Unit ? TEXT("mph") : TEXT("km/h")); });
 	const TSharedRef<SWidget> HoverSizeSelector = MakeHoverSelector(PuckHoverSizeOptions,
 		FlickVisualSettings::GetPuckHoverSize, FlickVisualSettings::SetPuckHoverSize, HoverSizeLabel);
 	const TSharedRef<SWidget> HoverDetailSelector = MakeHoverSelector(PuckHoverDetailOptions,
@@ -510,7 +515,10 @@ TSharedRef<SWidget> SFlickGameLayer::BuildSettings()
 			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda([this]() { return SelectedSettingsTab == EFlickSettingsTab::Camera ? EVisibility::Visible : EVisibility::Collapsed; })[SectionHeading(TEXT("02"), TEXT("CAMERA"), TEXT("Adjust camera motion, orbit response, and free-camera control."))]]
 			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda([this]() { return SelectedSettingsTab == EFlickSettingsTab::Interface ? EVisibility::Visible : EVisibility::Collapsed; })[SectionHeading(TEXT("03"), TEXT("INTERFACE"), TEXT("Choose the guides and information shown during play."))]]
 			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda([this]() { return SelectedSettingsTab == EFlickSettingsTab::Interface ? EVisibility::Visible : EVisibility::Collapsed; })[SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()[MakeOptionRow(TEXT("DEFAULT RINGS AND LABELS"), IndicatorSelector)]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0,0,0,12)
+				[SNew(SFlickAngularBorder).HomeSurface(true).AccentColor(Cyan).BackgroundColor(Ink).Padding(14)
+				 [SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("PLAYER RING PROFILES"))).Font(DisplayFont(16)).ColorAndOpacity(Paper)]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0,8)[PlayerTabs]
 				+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Font(UiFont(10)).ColorAndOpacity(Muted)
 					.Text(FText::FromString(TEXT("Players follow team slot order. Teammates skip your own seat. Changes apply only to your view.")))]
@@ -518,10 +526,13 @@ TSharedRef<SWidget> SFlickGameLayer::BuildSettings()
 				+ SVerticalBox::Slot().AutoHeight()[RingOption(false)]
 				+ SVerticalBox::Slot().AutoHeight()[SNew(SButton).ButtonStyle(&CompactMenuButtonStyle)
 					.OnClicked_Lambda([Profile]() { FlickRingSettings::Save(*Profile,{}); return FReply::Handled(); })
-					[SNew(STextBlock).Font(UiFont(10,true)).ColorAndOpacity(Cyan).Text(FText::FromString(TEXT("RESET SELECTED PLAYER")))]]]]
-			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda([this]() { return SelectedSettingsTab == EFlickSettingsTab::Interface ? EVisibility::Visible : EVisibility::Collapsed; })[SNew(SHorizontalBox)
+					[SNew(STextBlock).Font(UiFont(10,true)).ColorAndOpacity(Cyan).Text(FText::FromString(TEXT("RESET SELECTED PLAYER")))]]
+					+ SVerticalBox::Slot().AutoHeight()[SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(TEXT("SELECTED PLAYER RING COLOUR"))).Font(UiFont(11,true)).ColorAndOpacity(Paper)]
-				+ SHorizontalBox::Slot().AutoWidth().Padding(0,5)[SNew(SBox).WidthOverride(230)[OpponentColorSelector]]]]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(0,5)[SNew(SBox).WidthOverride(230)[OpponentColorSelector]]]]]
+				+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("SHARED INTERFACE SETTINGS"))).Font(DisplayFont(16)).ColorAndOpacity(Paper)]
+				+ SVerticalBox::Slot().AutoHeight()[MakeOptionRow(TEXT("REPLAY SHOT SPEED"), SpeedSelector)]
+				+ SVerticalBox::Slot().AutoHeight()[MakeOptionRow(TEXT("DEFAULT RINGS AND LABELS"), IndicatorSelector)]]]
 			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda([this]() { return SelectedSettingsTab == EFlickSettingsTab::Interface ? EVisibility::Visible : EVisibility::Collapsed; })[MakeOptionRow(TEXT("PUCK HOVER TEXT SIZE"), HoverSizeSelector)]]
 			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda([this]() { return SelectedSettingsTab == EFlickSettingsTab::Interface ? EVisibility::Visible : EVisibility::Collapsed; })[MakeOptionRow(TEXT("PUCK HOVER INFORMATION"), HoverDetailSelector)]]
 			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).Visibility_Lambda([this]() { return SelectedSettingsTab == EFlickSettingsTab::Interface ? EVisibility::Visible : EVisibility::Collapsed; })[MakeToggleRow(TEXT("COLOUR-BLIND ASSISTANCE"), TAttribute<ECheckBoxState>::CreateLambda([Checked]() { return Checked(FlickVisualSettings::IsColorBlindAssistEnabled()); }), FOnCheckStateChanged::CreateLambda([](ECheckBoxState State) { FlickVisualSettings::SetColorBlindAssistEnabled(State == ECheckBoxState::Checked); }))]]

@@ -15,17 +15,19 @@ assert parent
 materials = {}
 # Optical treatments on the shared Retro Arcade parent. Unlisted slots
 # retain their ordinary lit metal or existing emissive inlay.
-finish = {"Cyan":1, "Yellow":1, "Face":2, "Housing":3, "MagentaPixels":4, "Stencil":5}
+finish = {"Cyan":1, "Face":2, "Housing":3, "MagentaPixels":4, "Stencil":5,
+          "Magenta":6, "ControlDeck":7, "CyanPixels":8}
 for role, (rgb, metal, rough, emission) in json.loads((source/"surfaces.json").read_text()).items():
     slot = "MidnightOps_" + role
     name = "MI_" + slot
     mi = u.load_asset(destination+"/"+name) if library.does_asset_exist(destination+"/"+name) else assets.create_asset(name,destination,u.MaterialInstanceConstant,u.MaterialInstanceConstantFactoryNew())
     edit.set_material_instance_parent(mi,parent)
     edit.set_material_instance_vector_parameter_value(mi,"BaseColor",u.LinearColor(*rgb,1))
-    edit.set_material_instance_vector_parameter_value(mi,"LEDColor",u.LinearColor(1,.065,.003,1))
+    edit.set_material_instance_vector_parameter_value(mi,"LEDColor",u.LinearColor(1,.105 if role=="CyanPixels" else .068,.003,1))
     for key,value in {"Metallic":metal,"Roughness":rough,"Emission":emission,"PuckEnvironmentResponse":.65,
                       "OpsFinish":float(finish.get(role,0)), "TurnedCrown":float(role=="ControlDeck"),
-                      "Grain":.035 if metal>.3 else 0,"StudioReflection":{"ControlDeck":.02,"PolishedEdges":.48,"Housing":.12}.get(role,0)}.items():
+                      "Specular":.065 if role=="Face" else .32,
+                      "Grain":.025 if metal>.3 else 0,"StudioReflection":{"ControlDeck":.045,"PolishedEdges":.38,"Housing":.075}.get(role,0)}.items():
         edit.set_material_instance_scalar_parameter_value(mi,key,value)
     library.save_loaded_asset(mi)
     materials[slot] = mi
@@ -57,7 +59,11 @@ def job(path,folder,name):
     return task
 
 portraits=[]
-for name in "Standard Toppler Bouncer Compact Blocker Slider Grippy Striker Heavy".split():
+classes = "Standard Toppler Bouncer Compact Blocker Slider Grippy Striker Heavy".split()
+if globals().get('puck_class'):
+    assert puck_class in classes, puck_class
+    classes = [puck_class]
+for name in ([] if '-FlickFinishOnly' in u.SystemLibrary.get_command_line() else classes):
     asset=f"SM_Puck_{name}_MidnightOps"
     task=job(source/"exports"/(name+".fbx"),destination,asset)
     task.options=options
@@ -73,7 +79,7 @@ for name in "Standard Toppler Bouncer Compact Blocker Slider Grippy Striker Heav
     library.save_loaded_asset(mesh,only_if_is_dirty=False)
     for view in ("","Locker","Hero","Presentation","ProfileCutout"):
         portraits.append(job(root/"AssetDevelopment/UI/PuckThumbnails"/view/f"{name}_7.png","/Game/UI/PuckThumbnails"+("/"+view if view else ""),f"T_Puck_{name}_7"))
-assets.import_asset_tasks(portraits)
+if portraits: assets.import_asset_tasks(portraits)
 for task in portraits:
     tex=u.load_asset(task.destination_path+"/"+task.destination_name)
     assert isinstance(tex,u.Texture2D)

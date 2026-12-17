@@ -48,7 +48,7 @@ public:
 	int32 GetPuckEffect(int32 EffectIndex) const;
 	bool HasTestArenaVisuals() const;
 	UStaticMeshComponent* GetPresentationMesh() const { return bHighDetailVisualsEnabled ? WorkshopMesh.Get() : PieceMesh.Get(); }
-	void Launch(const FVector& Direction, float NormalizedPower, float MaxLaunchSpeed);
+	float Launch(const FVector& Direction, float NormalizedPower, float MaxLaunchSpeed);
 	void Eliminate();
 	void SetSelected(bool bInSelected);
 	void SetHovered(bool bInHovered);

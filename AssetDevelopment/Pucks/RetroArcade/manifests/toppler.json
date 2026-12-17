@@ -8,10 +8,10 @@
   "asset": "SM_Puck_Toppler_RetroArcade",
   "dimensions_cm": [
     90.0,
-    90.28,
+    89.992,
     27.0
   ],
-  "triangles": 139168,
+  "triangles": 126936,
   "materials": {
     "RetroArcade_Housing": {
       "base": [

@@ -241,7 +241,6 @@ private:
 	FText GetScoreboardTeamSummary(EFlickTeam Team) const;
 	FText GetScoreboardMatchSummary() const;
 	FText GetRoundResultText() const;
-	FText GetRoundScoreText() const;
 	FText GetPieceCountText(EFlickTeam Team) const;
 	FText GetRoundsText(EFlickTeam Team) const;
 	int32 GetSelectedLoadoutSlot(EFlickTeam Team) const;

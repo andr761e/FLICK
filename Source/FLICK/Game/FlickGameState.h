@@ -153,6 +153,9 @@ public:
 	int32 ReplaySerial = 0;
 
 	UPROPERTY(Replicated)
+	float ReplayLaunchSpeedCmPerSecond = 0.f;
+
+	UPROPERTY(Replicated)
 	EFlickTeam ReplayShootingTeam = EFlickTeam::None;
 
 	UPROPERTY(Replicated)

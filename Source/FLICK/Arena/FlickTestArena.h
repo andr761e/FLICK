@@ -45,6 +45,7 @@ public:
 		TFunction<void(int32)> OnSwitchActivated = nullptr);
 	uint16 CommitPendingControlZoneToggles(const TArray<TObjectPtr<AFlickPiece>>& Pieces);
 	void ResetMechanisms();
+	void SetKnockoutDrill(bool bEnabled);
 	void SetTrainingLayoutSeed(int32 Seed);
 	void RestoreTrainingMechanisms(uint16 DividerMask);
 	void SetTrainingBoardEditMode(bool bEnabled);
@@ -331,6 +332,7 @@ private:
 	TArray<float> DeploymentTimers;
 	uint16 PreReplayRaisedDividerMask = 0;
 	bool bReplayPresentationActive = false;
+	bool bKnockoutDrill = false;
 	bool bTrainingBoardEditMode = false;
 	TArray<int32> ActiveLocationIndices;
 	TArray<FVector2D> ZoneCenters;

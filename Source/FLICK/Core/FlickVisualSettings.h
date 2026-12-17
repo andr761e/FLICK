@@ -13,6 +13,8 @@ namespace FlickVisualSettings
 	FLICK_API bool IsHardwareLumenEnabled();
 	FLICK_API void SetHardwareLumenEnabled(bool bEnabled);
 	FLICK_API void ApplySaved();
+	FLICK_API bool UsesMph();
+	FLICK_API void SetUsesMph(bool bEnabled);
 	FLICK_API bool IsFpsVisible();
 	FLICK_API void SetFpsVisible(bool bVisible);
 	// Local interface preferences; never affect selection or replicated gameplay.

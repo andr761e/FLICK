@@ -330,6 +330,7 @@ void AFlickTestArena::BeginControlZoneTracking(const TArray<TObjectPtr<AFlickPie
 		return;
 	}
 
+	if (bKnockoutDrill) return;
 	bTrackingShot = true;
 	PendingToggleMask = 0;
 	ArmedZoneMask = 0;
@@ -499,6 +500,14 @@ void AFlickTestArena::SetTrainingLayoutSeed(const int32 Seed)
 	BuildLayoutFromSeed();
 	ApplyTestLayout();
 	ResetMechanisms();
+}
+
+void AFlickTestArena::SetKnockoutDrill(bool bEnabled)
+{
+	if (bKnockoutDrill == bEnabled) return;
+	bKnockoutDrill = bEnabled;
+	ResetMechanisms();
+	ApplyTestLayout();
 }
 
 void AFlickTestArena::ResetMechanisms()
@@ -1212,7 +1221,7 @@ void AFlickTestArena::ApplyTestLayout()
 
 	for (int32 Index = 0; Index < MaxMechanismCount; ++Index)
 	{
-		const bool bActive = Index < GetMechanismCount();
+		const bool bActive = !bKnockoutDrill && Index < GetMechanismCount();
 		for (UStaticMeshComponent* Component : {
 			ZoneOuterMeshes[Index].Get(), ZoneDotMeshes[Index].Get(),
 			SignalTraceMeshes[Index].Get()})
@@ -1410,7 +1419,7 @@ void AFlickTestArena::ApplyMechanismState(const bool bSnap)
 	for (int32 Index = 0; Index < MaxMechanismCount; ++Index)
 	{
 		const uint16 MechanismBit = static_cast<uint16>(1 << Index);
-		const bool bActive = Index < GetMechanismCount();
+		const bool bActive = !bKnockoutDrill && Index < GetMechanismCount();
 		const bool bRaised = bActive && (RaisedDividerMask & MechanismBit) != 0;
 		const bool bPending = bActive && (PendingToggleMask & MechanismBit) != 0;
 		const FLinearColor BaseColor = GetMechanismColor(Index);

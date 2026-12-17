@@ -90,6 +90,7 @@ struct FFlickRoundReplayFrame
 
 struct FFlickReplayShotSetup
 {
+	float SpeedCmPerSecond = 0.f;
 	TWeakObjectPtr<AFlickPiece> Piece;
 	FVector Direction = FVector::ZeroVector;
 	float Power = 0.0f;

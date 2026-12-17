@@ -190,6 +190,12 @@ TSharedRef<SWidget> SFlickGameLayer::BuildMatchStatusPlate()
 
 TSharedRef<SWidget> SFlickGameLayer::BuildCinematicReplayOverlay()
 {
+	const auto LaunchSpeed = [this]()
+	{
+		const AFlickGameState* State = GetScoreboardGameState();
+		if (State && State->ReplayLaunchSpeedCmPerSecond > 0.f) return State->ReplayLaunchSpeedCmPerSecond;
+		return bReplayOverlayPreview ? 1650.f : 0.f;
+	};
 	const auto ReplayTeam = [this]() { const AFlickGameState* State = GetScoreboardGameState(); return State && State->ReplayShootingTeam != EFlickTeam::None ? State->ReplayShootingTeam : EFlickTeam::Player1; };
 	const auto ReplaySlot = [this]() { const AFlickGameState* State = GetScoreboardGameState(); return State ? State->ReplayShootingPlayerSlot : 0; };
 	const auto ReplayLabel = [this]() { const AFlickGameState* State = GetScoreboardGameState(); return FText::FromString(State && State->bReplaySelfKnockout ? TEXT("SELF-KNOCKOUT") : TEXT("ROUND-WINNING SHOT")); };
@@ -231,6 +237,32 @@ TSharedRef<SWidget> SFlickGameLayer::BuildCinematicReplayOverlay()
 						+ SVerticalBox::Slot().AutoHeight()
 						[SNew(STextBlock).Text_Lambda(ReplayLabel).Font(DisplayFont(16)).ColorAndOpacity(Paper)]
 					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(18, 0, 0, 0)
+					[
+						SNew(SBorder).BorderImage(WhiteBrush()).Padding(14.f, 5.f)
+						.Visibility_Lambda([LaunchSpeed]()
+						{
+							return LaunchSpeed() > 0.f ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+						})
+						.BorderBackgroundColor_Lambda([this, ReplayTeam]() { return GetTeamAccent(ReplayTeam()).CopyWithNewOpacity(.09f); })
+						[
+							SNew(SVerticalBox)
+							+ SVerticalBox::Slot().AutoHeight()
+							[SNew(STextBlock).Text(FText::FromString(TEXT("SHOT SPEED"))).Font(UiFont(9, true))
+								.ColorAndOpacity_Lambda([this, ReplayTeam]() { return FSlateColor(GetTeamAccent(ReplayTeam())); })]
+							+ SVerticalBox::Slot().AutoHeight()
+							[
+								SNew(STextBlock).Font(DisplayFont(16)).ColorAndOpacity(Paper)
+								.Text_Lambda([LaunchSpeed]()
+								{
+									const bool bMiles = FlickVisualSettings::UsesMph();
+									const double Kmh = LaunchSpeed() * .036;
+									return FText::FromString(FString::Printf(TEXT("%.1f %s"), bMiles ? Kmh / 1.609344 : Kmh,
+										bMiles ? TEXT("mph") : TEXT("km/h")));
+								})
+							]
+						]
+					]
 					+ SHorizontalBox::Slot().AutoWidth().Padding(18.f, 2.f)
 					[SNew(SBox).WidthOverride(2.f)[SNew(SBorder).BorderImage(WhiteBrush()).BorderBackgroundColor_Lambda([this, ReplayTeam]() { return GetTeamAccent(ReplayTeam()); })]]
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
@@ -250,7 +282,7 @@ TSharedRef<SWidget> SFlickGameLayer::BuildCinematicReplayOverlay()
 					]
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 					[
-						SNew(SBox).WidthOverride(300.f)
+						SNew(SBox).MaxDesiredWidth(260.f)
 						[
 							SNew(SVerticalBox)
 							+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text_Lambda([]() { return FText::FromString(FlickControlBindings::GetKey(TEXT("ReplaySkip")).GetDisplayName().ToString() + TEXT("  //  VOTE TO SKIP")); }).Font(UiFont(11, true)).ColorAndOpacity(Brand).Justification(ETextJustify::Right)]
@@ -258,14 +290,13 @@ TSharedRef<SWidget> SFlickGameLayer::BuildCinematicReplayOverlay()
 							[
 								SNew(STextBlock).Text_Lambda([this]()
 								{
-									TArray<FString> Pending;
-									if (const AFlickGameState* State = GetScoreboardGameState())
-									{
-										for (const APlayerState* Player : State->GetPendingReplayPlayers())
-											Pending.Add(Player->GetPlayerName().IsEmpty() ? TEXT("PLAYER") : Player->GetPlayerName());
-										}
-									return FText::FromString(Pending.IsEmpty() ? TEXT("ALL PLAYERS READY TO SKIP") : TEXT("WAITING FOR: ") + FString::Join(Pending, TEXT(", ")));
-								}).Font(UiFont(9)).ColorAndOpacity(Paper).Justification(ETextJustify::Right).AutoWrapText(true)
+									const AFlickGameState* State = GetScoreboardGameState();
+									if (!State) return FText::GetEmpty();
+									const int32 Pending = State->GetPendingReplayPlayers().Num();
+									if (!Pending) return FText::FromString(TEXT("ALL PLAYERS READY TO SKIP"));
+									return FText::FromString(FString::Printf(TEXT("WAITING FOR %d %s"), Pending,
+										Pending == 1 ? TEXT("PLAYER") : TEXT("PLAYERS")));
+								}).Font(UiFont(9)).ColorAndOpacity(Paper).Justification(ETextJustify::Right).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
 							]
 						]
 					]
