@@ -216,6 +216,9 @@ void AFlickCameraPawn::Tick(const float DeltaSeconds)
 		BlendSpeed = 4.5f;
 		ShakeTrauma = 0.0f;
 	}
+	if (!bMenuPresentation && !bCinematicReplay)
+		if (const auto* Guide = GetWorld()->GetAuthGameMode<AFlickGameMode>(); Guide && Guide->IsGuide())
+			Guide->GuideCamera(TargetLocation, TargetRotation, TargetFieldOfView);
 	const FVector NewLocation = FMath::VInterpTo(GetActorLocation(), TargetLocation, DeltaSeconds, BlendSpeed);
 	const FRotator NewRotation = FMath::RInterpTo(GetActorRotation(), TargetRotation, DeltaSeconds, BlendSpeed);
 	SetActorLocation(NewLocation);

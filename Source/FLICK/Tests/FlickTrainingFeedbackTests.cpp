@@ -30,13 +30,27 @@ bool FFlickTrainingFeedbackTest::RunTest(const FString& Parameters)
     Mode->bTutorialMode = true;
     Mode->ArenaSurfaceZ = 250;
 
-    Mode->SetupTutorialStage(0);
+    Mode->SetupTutorialStage(1);
+    TestEqual(TEXT("First Contact has eight chapters"),Mode->GetTutorialStageCount(),8);
+    Mode->FrontendScreen = EFlickFrontendScreen::Playing;
+    Mode->bGuideReduced = true;
+    Mode->StartExample();
+    Mode->ResolutionDirectContactPieceIds.Add(Mode->TutorialTargetPieceId);
+    Mode->ResolveTutorialShot();
+    TestFalse(TEXT("Examples cannot complete a chapter"),Mode->bTutorialAdvancePending);
+    Mode->FrontendScreen = EFlickFrontendScreen::Paused;
+    Mode->UpdateTutorial(4);
+    TestTrue(TEXT("Pause freezes example feedback"),Mode->IsTutorialTransitioning());
+    Mode->FrontendScreen = EFlickFrontendScreen::Playing;
+    Mode->UpdateTutorial(4);
+    TestTrue(TEXT("Example returns control to same lesson"),Mode->GetTutorialStageNumber()==2 && !Mode->IsShowingExample());
+    Mode->ResolutionDirectContactPieceIds.Reset();
     TestFalse(TEXT("Tutorial does not assume cosmetic skin colours"), Mode->GetTutorialObjective().Contains(TEXT("orange")));
     Mode->ResolveTutorialShot();
     TestTrue(TEXT("Missed contact explains the target"), Mode->GetTutorialHint().Contains(TEXT("opposing puck")));
     for (const float Y : {-250.0f, 250.0f, 0.0f})
     {
-        Mode->SetupTutorialStage(1);
+        Mode->SetupTutorialStage(2);
         AFlickPiece* Piece = Mode->Pieces[0];
         Piece->SetActorLocation(FVector(0, Y, 263), false, nullptr, ETeleportType::TeleportPhysics);
         Mode->ResolveTutorialShot();
@@ -44,15 +58,29 @@ bool FFlickTrainingFeedbackTest::RunTest(const FString& Parameters)
             Y < 0 ? TEXT("more power") : Y > 0 ? TEXT("less power") : TEXT("Nice shot")));
         TestEqual(TEXT("Only a puck in the center completes the lesson"), Mode->bTutorialAdvancePending, Y == 0);
     }
-    Mode->SetupTutorialStage(2);
+    Mode->SetupTutorialStage(3);
     Mode->ResolutionEliminatedPieceIds.Add(Mode->TutorialShotPieceId);
     Mode->ResolveTutorialShot();
     TestTrue(TEXT("Self-knockout explains survival"), Mode->GetTutorialHint().Contains(TEXT("Keep your Striker")));
-    Mode->SetupTutorialStage(3);
+    Mode->SetupTutorialStage(5);
     TestTrue(TEXT("A retry clears old result feedback"), Mode->TutorialFeedback.IsEmpty());
     Mode->ResolutionActivatedSwitchMask = 0;
     Mode->ResolveTutorialShot();
     TestTrue(TEXT("Missed switch explains where to aim"), Mode->GetTutorialHint().Contains(TEXT("switch dot")));
+    Mode->bGuideBob = true;
+    Mode->bPlayer1BobStrikerPocketed = true;
+    Mode->SetupTutorialStage(0);
+    TestFalse(TEXT("Retrying Table School clears a previous striker foul"), Mode->bPlayer1BobStrikerPocketed);
+    Mode->bGuideBob = false;
+    Mode->SetupTutorialStage(7);
+    Mode->ResolutionEliminatedPieceIds.Reset();
+    Mode->ResolveTutorialShot();
+    TestTrue(TEXT("Final duel lets the bot reply"), Mode->bGuideBot && Mode->GuideLocked());
+    Mode->ResolveTutorialShot();
+    TestTrue(TEXT("The duel returns control after a bot miss"), !Mode->bGuideBot && !Mode->GuideLocked());
+    Mode->SetupTutorialStage(6);
+    Mode->GuideAction(1);
+    TestTrue(TEXT("Skipping the gallery keeps both hands-on comparisons"), Mode->GuidePart()==9 && Mode->GetTutorialStageNumber()==7);
     // Enter bot training with either a menu spectator role or a stale opponent
     // private seat. Ownership must follow the human, never the current turn.
     auto* Controller = World->SpawnActor<AFlickPlayerController>();

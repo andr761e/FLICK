@@ -221,7 +221,7 @@ public:
 	bool UndoTrainingShot();
 	bool IsTrainingEditMode() const { return bTrainingMode && bTrainingEditMode; }
 	int32 GetTutorialStageNumber() const { return TutorialStageIndex + 1; }
-	int32 GetTutorialStageCount() const { return TutorialStageTotal; }
+	int32 GetTutorialStageCount() const { return bGuideBob ? 3 : TutorialStageTotal; }
 	FString GetTutorialTitle() const;
 	FString GetTutorialObjective() const;
 	FString GetTutorialHint() const;
@@ -322,6 +322,29 @@ public:
 	void StartTrainingMode();
 	void StartTrainingBotMatch();
 	void StartTutorialMode();
+	void BeginGuide(int32 Chapter, bool bBob = false, bool bShowFilm = true);
+	void GuideAction(int32 Action);
+	bool IsGuide() const { return IsTutorialMode() && !IsPracticeMode(); }
+	bool IsGuideRequired() const { return bGuideWelcome && !bWalkGuide; }
+	bool IsGuideWelcome() const { return bGuideWelcome && FrontendScreen == EFlickFrontendScreen::MainMenu; }
+	bool IsGuideFilm() const { return GuideFilm.IsValid(); }
+	UTexture2D* GuidePicture() const;
+	bool GuideCamera(FVector& Eye, FRotator& Rotation, float& Fov) const;
+	bool IsShowingExample() const { return bExample; }
+	bool UsesGuidePad() const {return bGuidePad;}
+	void GuidePadUsed() {bGuidePad=true;}
+	bool GuideReward() const { return bGuideAward; }
+	bool OfferBobGuide();
+	int32 GuideCheckpoint() const;
+	bool IsGuideReduced() const { return bGuideReduced; }
+	void ToggleGuideMotion();
+	FString GuideStatus() const;
+	static const TCHAR* GuideTitle(int32 Index);
+	int32 GuidePart() const { return LessonPart; }
+	bool IsGuideBob() const { return bGuideBob; }
+	float GuideAge() const { return GuideElapsed; }
+	bool GuideLocked() const;
+	bool GuideAim(FVector& From, FVector& To, float& Power) const;
 	void StartPractice(int32 Category, int32 Difficulty);
 	void ToggleTrainingEditMode();
 	bool CanEditTrainingBoard() const;
@@ -935,7 +958,21 @@ private:
 	UPROPERTY() TObjectPtr<UFlickAchievementTracker> AchievementTracker;
 	bool bTutorialCompleted = false;
 	bool bTutorialAdvancePending = false;
-	static constexpr int32 TutorialStageTotal = 4;
+	static constexpr int32 TutorialStageTotal = 8;
+	void PrepareGuide();
+	void LeaveGuide();
+	void FinishGuide();
+	bool bGuidePad = false;
+	void AdvanceGuide();
+	void StartExample();
+	void GuideShot(bool bOpponent);
+	void SetGuidePart(int32 Part);
+	TSharedPtr<class FFlickGuideFilm> GuideFilm;
+	bool bGuideWelcome = false, bGuideBob = false, bGuideReduced = false, bExample = false;
+	bool bGuideAward = false, bGuideBot = false, bWalkGuide = false, bWalkBob = false;
+	int32 LessonPart = 0, Attempts = 0, GuideSwitch = 0, GuideWins = 0;
+	float GuideElapsed = 0, WelcomeTime = 0, GuideOrbit = 0, GuideZoom = 1;
+	FVector GuideTarget = FVector::ZeroVector;
 	int32 TutorialStageIndex = 0;
 	int32 TutorialShotPieceId = INDEX_NONE;
 	int32 TutorialTargetPieceId = INDEX_NONE;

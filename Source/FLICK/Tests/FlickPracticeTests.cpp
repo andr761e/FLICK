@@ -135,6 +135,9 @@ bool FFlickPracticeTest::RunTest(const FString& Parameters)
 	Mode->bNetworkMatchRequested = false; Practice->Stop();
 	TestFalse(TEXT("Stopping exits practice"), Mode->IsPracticeMode()); TestNull(TEXT("Stopping removes marker"), Practice->Marker.Get());
 	Mode->SetupTutorialStage(0);
+	TestEqual(TEXT("Camera lesson uses a single display puck"),Mode->Pieces.Num(),1);
+	TestTrue(TEXT("Camera lesson protects the display puck"),Mode->GuideLocked());
+	Mode->SetupTutorialStage(1);
 	Mode->UpdateShotClock();
 	TestFalse(TEXT("Tutorial has no turn timer"), State->bShotClockActive);
 	Mode->ExpireCurrentShot();

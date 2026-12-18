@@ -56,7 +56,7 @@ foreach ($case in @('FreshProfile', 'SavedShowcase')) {
         $summary = [ordered]@{Case=$case; SteamEnabled=[bool]$WithSteam; Passed=$true; ExitCode=$process.ExitCode;
             ExpectedShowcase=$expected; IntroSkipped=$false; Log=$log; Screenshot=(Join-Path $profile 'Saved/PackagedStartup.png')}
         [IO.File]::WriteAllText((Join-Path $profile 'result.json'), ($summary | ConvertTo-Json))
-        Write-Host "PASS $case (normal intro, equipped puck/skin, Settings, Play, Quit): $profile"
+        Write-Host "PASS $case (normal intro, equipped puck/skin, Settings, Play, BOB onboarding, Quit): $profile"
     }
     finally {
         if (!$process.HasExited) { Stop-Process -Id $process.Id }

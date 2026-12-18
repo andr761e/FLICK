@@ -38,6 +38,7 @@ public:
 private:
 	friend class FFlickPracticeTest;
 	void SetupChallenge();
+	friend class AFlickGameMode;
 	void ShowMarker(const FVector& Location, float Radius, bool bTargetMarker = false);
 	int32 Category = INDEX_NONE;
 	int32 Difficulty = 0;

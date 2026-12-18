@@ -572,7 +572,16 @@ bool FFlickPackagedStartupTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Training Exit returns Home"), Mode->GetFrontendScreen() == EFlickFrontendScreen::MainMenu);
 		TestTrue(TEXT("Play reopens for BOB pause check"), ActivateButton(Layer, TEXT("PLAY")));
 		TestTrue(TEXT("Training reopens for BOB pause check"), ActivateButton(Layer, TEXT("TRAINING")));
-		TestTrue(TEXT("BOB bot training starts"), ActivateButton(Layer, TEXT("BOB VS BOT")));
+		int32 BobSeen = 0;
+		GConfig->GetInt(TEXT("FLICK.FirstContact"), TEXT("BobSeen"), BobSeen, GGameUserSettingsIni);
+		TestTrue(TEXT("BOB bot card accepts input"), ActivateButton(Layer, TEXT("BOB VS BOT")));
+		if (!BobSeen)
+		{
+			Layer->Invalidate(EInvalidateWidgetReason::Prepass);
+			Layer->SlatePrepass(1.0f);
+			TestTrue(TEXT("Table School offers the original bot match"), ActivateButton(Layer, TEXT("PLAY AGAINST BOT")));
+		}
+		TestTrue(TEXT("BOB bot training starts"), Mode->IsTrainingBotMatch());
 		Mode->TogglePauseMenu();
 		Layer->Invalidate(EInvalidateWidgetReason::Prepass);
 		Layer->SlatePrepass(1.0f);

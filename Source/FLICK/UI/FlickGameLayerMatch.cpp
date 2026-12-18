@@ -75,7 +75,6 @@ TSharedRef<SWidget> SFlickGameLayer::BuildMatchHud()
 			]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(24.0f, 16.0f, 0.0f, 0.0f)[BuildTrainingToolsPanel()]
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(24.0f, 132.0f, 0.0f, 0.0f)[BuildTutorialOverlay()]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(24, 132, 0, 0)[BuildPracticeOverlay()]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(0.0f, 14.0f, 0.0f, 0.0f)
 		[
@@ -900,81 +899,6 @@ TSharedRef<SWidget> SFlickGameLayer::BuildTrainingToolsPanel()
 						.OnClicked_Lambda([this]() { if (GameMode.IsValid()) GameMode->RestartMatch(); return FReply::Handled(); })
 						[SNew(STextBlock).Text(FText::FromString(TEXT("RESET SETUP"))).Font(UiFont(10, true)).ColorAndOpacity(Paper)]
 					]
-				]
-			]
-		];
-}
-
-TSharedRef<SWidget> SFlickGameLayer::BuildTutorialOverlay()
-{
-	return SNew(SBox)
-		.Visibility_Lambda([this]()
-		{
-			return GameMode.IsValid() && GameMode->IsTutorialMode() && !GameMode->IsPracticeMode()
-				&& GameMode->GetFrontendScreen() == EFlickFrontendScreen::Playing
-				? EVisibility::SelfHitTestInvisible
-				: EVisibility::Collapsed;
-		})
-		.WidthOverride(430.0f)
-		[
-			SNew(SFlickAngularBorder).RefinedSurface(true)
-			.BackgroundColor(FLinearColor(0.003f, 0.014f, 0.024f, 0.94f))
-			.AccentColor(Cyan.CopyWithNewOpacity(0.82f))
-			.CutSize(12.0f)
-			.BorderWidth(1.0f)
-			.UseAccentForOutline(true)
-			.Padding(FMargin(22.0f, 13.0f, 22.0f, 15.0f))
-			[
-				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().FillWidth(1.0f)
-					[
-						SNew(STextBlock)
-						.Text_Lambda([this]()
-						{
-							if (!GameMode.IsValid()) return FText::GetEmpty();
-							return FText::FromString(GameMode->IsTutorialComplete()
-								? TEXT("GUIDED TRAINING  /  COMPLETE")
-								: FString::Printf(TEXT("GUIDED TRAINING  /  LESSON %d OF %d"),
-									GameMode->GetTutorialStageNumber(), GameMode->GetTutorialStageCount()));
-						})
-						.Font(UiFont(10, true))
-						.ColorAndOpacity(Cyan)
-					]
-					+ SHorizontalBox::Slot().AutoWidth()
-					[
-						SNew(SButton).ButtonStyle(&CompactMenuButtonStyle).IsFocusable(false)
-						.OnClicked_Lambda([this]() { if (GameMode.IsValid()) GameMode->RestartMatch(); return FReply::Handled(); })
-						[
-							SNew(STextBlock).Font(UiFont(9, true)).ColorAndOpacity(Paper)
-							.Text_Lambda([this]() { return FText::FromString(GameMode.IsValid() && GameMode->IsTutorialComplete() ? TEXT("PLAY AGAIN") : TEXT("RETRY")); })
-						]
-					]
-				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 5.0f, 0.0f, 0.0f)
-				[
-					SNew(STextBlock)
-					.Text_Lambda([this]() { return FText::FromString(GameMode.IsValid() ? GameMode->GetTutorialTitle() : TEXT("TUTORIAL")); })
-					.Font(DisplayFont(21))
-					.ColorAndOpacity(Paper)
-				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 3.0f, 0.0f, 0.0f)
-				[
-					SNew(STextBlock)
-					.Text_Lambda([this]() { return FText::FromString(GameMode.IsValid() ? GameMode->GetTutorialObjective() : FString()); })
-					.Font(UiFont(11, true))
-					.ColorAndOpacity(FLinearColor::White)
-					.AutoWrapText(true)
-				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 6.0f, 0.0f, 0.0f)
-				[
-					SNew(STextBlock)
-					.Text_Lambda([this]() { return FText::FromString(GameMode.IsValid() ? GameMode->GetTutorialHint() : FString()); })
-					.Font(UiFont(9))
-					.ColorAndOpacity(Muted)
-					.AutoWrapText(true)
 				]
 			]
 		];

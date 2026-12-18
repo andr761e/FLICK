@@ -133,6 +133,7 @@ void AFlickGameMode::CloseSettings()
 
 void AFlickGameMode::ReturnToMainMenu()
 {
+	if (IsGuideRequired()) return;
 	Practice->Stop();
 	if (bNetworkMatchRequested && bMatchmakingRequested && !bNetworkMatchStarted && !bMatchmakingLobbyLocked)
 	{
@@ -165,6 +166,7 @@ void AFlickGameMode::ReturnToMainMenu()
 		CameraPawn->SetGameplayElevationLocked(false);
 		CameraPawn->SetGameplayElevation(TrainingPreviousCameraElevation, true);
 	}
+	LeaveGuide();
 	bTrainingMode = false;
 	bTrainingEditMode = false;
 	bTrainingBotMatch = false;

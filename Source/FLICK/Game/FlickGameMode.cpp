@@ -922,6 +922,7 @@ void AFlickGameMode::BeginPlay()
 		StartSelectedMatch();
 	}
 
+	PrepareGuide();
 	if (FParse::Param(FCommandLine::Get(), TEXT("FlickCaptureFrame")))
 	{
 		float CaptureDelaySeconds = 2.0f;
@@ -939,7 +940,7 @@ void AFlickGameMode::BeginPlay()
 			FApp::SetUseFixedTimeStep(true);
 			FApp::SetFixedDeltaTime(CaptureInterval);
 		}
-		const auto FramesLeft = MakeShared<int32>(FMath::Clamp(CaptureFrames, 1, bIsolatedSequence ? 600 : 32));
+		const auto FramesLeft = MakeShared<int32>(FMath::Clamp(CaptureFrames, 1, bIsolatedSequence ? (bWalkGuide ? 5400 : 600) : 32));
 		const TWeakObjectPtr<AFlickGameMode> WeakThis(this);
 		const auto CaptureTimer = MakeShared<FTimerHandle>();
 		FTimerManagerTimerParameters CaptureParameters;
@@ -947,7 +948,7 @@ void AFlickGameMode::BeginPlay()
 		// Screenshot encoding can stall a frame; timer catch-up must not request
 		// several shots of that same frame and silently coalesce the requests.
 		CaptureParameters.bMaxOncePerFrame = true;
-		CaptureParameters.FirstDelay = FMath::Clamp(CaptureDelaySeconds, 1.0f, 30.0f);
+		CaptureParameters.FirstDelay = FMath::Clamp(CaptureDelaySeconds, 1.0f, bWalkGuide ? 180.0f : 30.0f);
 		GetWorldTimerManager().SetTimer(*CaptureTimer, [WeakThis, FramesLeft, CaptureTimer]()
 		{
 			AFlickGameMode* FlickGameMode = WeakThis.Get();

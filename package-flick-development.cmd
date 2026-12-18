@@ -85,7 +85,14 @@ if errorlevel 1 (
 
 if /I "%FLICK_SKIP_PACKAGE_STARTUP_TEST%"=="1" goto startup_check_skipped
 echo.
-echo Verifying packaged startup offscreen with isolated profiles...
+echo Verifying tutorial films, startup, BOB onboarding and menu actions...
+for %%F in (Opening Bob) do (
+    findstr /I /L /C:"FLICK/Content/FirstContact/%%F.film" "%PACKAGE_ROOT%\Manifest_UFSFiles_Win64.txt" >nul
+    if errorlevel 1 (
+        echo Missing tutorial film in the packaged content manifest: %%F.film
+        exit /b 1
+    )
+)
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%PROJECT_ROOT%Tools\Test-FlickPackagedStartup.ps1" -PackageRoot "%PACKAGE_ROOT%" -TimeoutSeconds 120
 if not "%errorlevel%"=="0" (
     echo.

@@ -318,7 +318,7 @@ void SFlickGameLayer::Construct(const FArguments& InArgs)
 		+ SOverlay::Slot()
 		[
 			SNew(SBox)
-			.Visibility_Lambda([this]() { return GetScreenVisibility(EFlickFrontendScreen::MainMenu); })
+			.Visibility_Lambda([this]() { return GameMode.IsValid() && GameMode->IsGuideWelcome() ? EVisibility::Collapsed : GetScreenVisibility(EFlickFrontendScreen::MainMenu); })
 			[
 				BuildMainMenu()
 			]
@@ -327,7 +327,7 @@ void SFlickGameLayer::Construct(const FArguments& InArgs)
 		+ SOverlay::Slot()
 		[
 			SNew(SBox)
-			.Visibility_Lambda([this]() { return GetScreenVisibility(EFlickFrontendScreen::ModeSelect); })
+			.Visibility_Lambda([this]() { return bGuideLibrary ? EVisibility::Collapsed : GetScreenVisibility(EFlickFrontendScreen::ModeSelect); })
 			[
 				BuildModeSelect()
 			]
@@ -408,7 +408,7 @@ void SFlickGameLayer::Construct(const FArguments& InArgs)
 		+ SOverlay::Slot()
 		[
 			SNew(SBox)
-			.Visibility_Lambda([this]() { return GetMatchHudVisibility(); })
+			.Visibility_Lambda([this]() { return GameMode.IsValid() && GameMode->IsGuide() ? EVisibility::Collapsed : GetMatchHudVisibility(); })
 			[
 				BuildMatchHud()
 			]
@@ -504,6 +504,10 @@ void SFlickGameLayer::Construct(const FArguments& InArgs)
 
 		+ SOverlay::Slot()
 		[
+			BuildTutorialOverlay()
+		]
+		+ SOverlay::Slot()
+		[
 			SAssignNew(StartupOverlayWidget, SBox)
 			.Visibility_Lambda([this]() { return bStartupOverlayVisible ? EVisibility::Visible : EVisibility::Collapsed; })
 			[
@@ -543,6 +547,7 @@ void SFlickGameLayer::Construct(const FArguments& InArgs)
 					&& !(Sessions && Sessions->HasPendingPartyInvite())
 					&& GetScreenVisibility(EFlickFrontendScreen::Settings) == EVisibility::Collapsed
 					&& GetScreenVisibility(EFlickFrontendScreen::MainMenu) != EVisibility::Collapsed
+					&& !(GameMode.IsValid() && GameMode->IsGuideWelcome())
 					? EVisibility::Visible : EVisibility::Collapsed;
 			})[BuildMenuRadio()]
 		]
@@ -895,6 +900,8 @@ void SFlickGameLayer::Tick(
 	}
 
 	const EFlickFrontendScreen CurrentScreen = GameMode->GetFrontendScreen();
+	if (CurrentScreen!=EFlickFrontendScreen::ModeSelect) bGuideLibrary=false;
+	if (!GameMode->IsGuideFilm() && GuideBrush.GetResourceObject()) GuideBrush.SetResourceObject(nullptr);
 	if (CurrentScreen != EFlickFrontendScreen::ItemShop) SelectedShopItem = INDEX_NONE;
 	if (CurrentScreen == EFlickFrontendScreen::Settings && LastFocusedScreen != EFlickFrontendScreen::Settings)
 	{

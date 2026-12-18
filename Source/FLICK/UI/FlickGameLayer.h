@@ -161,6 +161,8 @@ private:
 	TSharedRef<SWidget> BuildScoreboardPlayerRow(EFlickTeam Team, int32 PlayerSlot);
 	TSharedRef<SWidget> BuildTeamPlate(EFlickTeam Team);
 	TSharedRef<SWidget> BuildTrainingToolsPanel();
+	bool bGuideLibrary=false;
+	FSlateBrush GuideBrush;
 	TSharedRef<SWidget> BuildTutorialOverlay();
 	TSharedRef<SWidget> BuildPracticeMenu();
 	TSharedRef<SWidget> BuildPracticeOverlay();

@@ -458,6 +458,7 @@ bool AFlickGameMode::TryExecuteTrainingBotShot(const EFlickTeam BotTeam, const i
 
 bool AFlickGameMode::CanSelectPiece(const AFlickPiece* Piece) const
 {
+	if (IsGuide() && GuideLocked()) return false;
 	if (IsPracticeMode() && (!Piece || Piece->GetPieceId() != Practice->GetShooterId())) return false;
 	const AFlickGameState* FlickGameState = GetFlickGameState();
 	if (IsTrainingBotMatch() && FlickGameState
@@ -492,6 +493,7 @@ bool AFlickGameMode::CanSelectPieceForController(
 	const APlayerController* RequestingPlayer,
 	const AFlickPiece* Piece) const
 {
+	if (IsGuide() && GuideLocked()) return false;
 	if (IsPracticeMode() && (!Piece || Piece->GetPieceId() != Practice->GetShooterId())) return false;
 	const AFlickGameState* FlickGameState = GetFlickGameState();
 	const bool bCanUseEitherTrainingBobStriker = IsFreePlayTraining()
@@ -1006,7 +1008,7 @@ void AFlickGameMode::RestartMatch()
 		UGameplayStatics::SetGamePaused(this, false);
 		FrontendScreen = EFlickFrontendScreen::Playing;
 		if (IsPracticeMode()) { Practice->Restart(); return; }
-		SetupTutorialStage(bTutorialCompleted ? 0 : TutorialStageIndex);
+		GuideAction(2);
 		return;
 	}
 	if (IsFreePlayTraining())

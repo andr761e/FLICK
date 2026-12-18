@@ -397,7 +397,8 @@ TSharedRef<SWidget> SFlickGameLayer::BuildPauseOverlay()
 					]
 					+ SVerticalBox::Slot().AutoHeight()
 					[
-						MakePauseButton(TEXT("FORFEIT"), true, FOnClicked::CreateLambda([this]() { if (GameMode.IsValid()) GameMode->ReturnToMainMenu(); else if (PlayerController.IsValid()) PlayerController->LeaveNetworkSession(); return FReply::Handled(); }))
+						SNew(SBox).Visibility_Lambda([this](){return GameMode.IsValid() && GameMode->IsGuideRequired()?EVisibility::Collapsed:EVisibility::Visible;})
+						[MakePauseButton(TEXT("FORFEIT"), true, FOnClicked::CreateLambda([this]() { if (GameMode.IsValid()) GameMode->ReturnToMainMenu(); else if (PlayerController.IsValid()) PlayerController->LeaveNetworkSession(); return FReply::Handled(); }))]
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0, 22, 0, 16)
 					[SNew(SBox).HeightOverride(1)[SNew(SBorder).BorderImage(WhiteBrush()).BorderBackgroundColor(Hairline)]]

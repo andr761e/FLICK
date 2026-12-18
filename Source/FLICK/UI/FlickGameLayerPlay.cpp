@@ -134,7 +134,7 @@ TSharedRef<SWidget> SFlickGameLayer::BuildModeSelect()
 						EFlickTrainingActivity::Tutorial,
 						TEXT("TUTORIAL"),
 						TEXT("LEARN AIMING, POWER, KNOCKOUTS, AND SWITCHES"),
-						TEXT("4 GUIDED LESSONS  |  FIXED SETUPS  |  INSTANT RETRY"),
+						TEXT("FIRST CONTACT  /  8 CHAPTERS  +  BOB"),
 						Cyan)
 				]
 				+ SUniformGridPanel::Slot(1, 0)
@@ -274,7 +274,8 @@ TSharedRef<SWidget> SFlickGameLayer::BuildModeSelect()
 							{
 								if (GameMode.IsValid())
 								{
-									GameMode->StartTrainingMode();
+									if (SelectedPlayFormat==4 && GameMode->OfferBobGuide()) bGuideLibrary=true;
+									else GameMode->StartTrainingMode();
 								}
 								return FReply::Handled();
 							}), true, false, UiMetrics::ActionHeight)
@@ -553,7 +554,13 @@ TSharedRef<SWidget> SFlickGameLayer::BuildTrainingActivityCard(
 				if (Activity == EFlickTrainingActivity::Tutorial)
 				{
 					GameMode->SelectMatchVariant(EFlickMatchVariant::Classic);
-					GameMode->StartTutorialMode();
+					bGuideLibrary=true;
+					return FReply::Handled();
+				}
+				if (Activity==EFlickTrainingActivity::BobBotMatch && GameMode->OfferBobGuide())
+				{
+					SelectedTrainingActivity=Activity;
+					bGuideLibrary=true;
 					return FReply::Handled();
 				}
 				const bool bBotMatch = Activity == EFlickTrainingActivity::BotMatch
@@ -639,6 +646,7 @@ TSharedRef<SWidget> SFlickGameLayer::BuildPlayFormatCard(
 			{
 				GameMode->SetMatchmakingPlayersPerTeam(PlayersPerTeam);
 				GameMode->SelectMatchVariant(bBob ? EFlickMatchVariant::Bob : EFlickMatchVariant::Classic);
+
 			}
 			return FReply::Handled();
 		});

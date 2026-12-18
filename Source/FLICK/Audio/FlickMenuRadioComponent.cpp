@@ -25,6 +25,8 @@ bool UFlickMenuRadioComponent::IsMenuContext() const
 	if (Mode)
 	{
 		const EFlickFrontendScreen Screen = Mode->GetFrontendScreen();
+		if (Screen==EFlickFrontendScreen::Playing && Mode->IsGuide())
+			return !Mode->IsGuideFilm() && !Mode->IsCinematicReplayActive() && !Mode->IsTutorialComplete();
 		if (Screen == EFlickFrontendScreen::Playing || Screen == EFlickFrontendScreen::Paused) return false;
 		if (Screen == EFlickFrontendScreen::Settings)
 			return Mode->GetSettingsReturnScreen() != EFlickFrontendScreen::Paused;
@@ -143,7 +145,9 @@ void UFlickMenuRadioComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 	const double Now = FPlatformTime::Seconds();
 	const float RealDelta = PreviousTime > 0 ? FMath::Clamp(static_cast<float>(Now - PreviousTime), 0.0f, 0.5f) : 0;
 	PreviousTime = Now;
-	const float Volume = Settings->GetMasterVolume() * Settings->GetMusicVolume();
+	const auto* Guide=GetWorld()->GetAuthGameMode<AFlickGameMode>();
+	const float Bed=Guide && Guide->IsGuide() ? (Guide->GetTutorialStageNumber()==8?.64f:.32f) : 1.f;
+	const float Volume = Bed * Settings->GetMasterVolume() * Settings->GetMusicVolume();
 	const bool WantAudio = IsMenuContext() && IsEnabled() && !Settings->IsReplayMusicMutedForStreaming() && Volume > KINDA_SMALL_NUMBER;
 	if (PendingSamples.IsValid() && PendingSamples.IsReady())
 	{

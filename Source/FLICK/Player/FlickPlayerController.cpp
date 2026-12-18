@@ -449,6 +449,44 @@ void AFlickPlayerController::PlayerTick(const float DeltaTime)
 		}
 	}
 
+	if (FlickGameMode && FlickGameMode->IsGuide() && !FlickGameMode->GuideLocked())
+	{
+		const FKey Confirm=EKeys::Gamepad_FaceButton_Bottom;
+		if (WasInputKeyJustPressed(Confirm))
+		{
+			ClearAiming();
+			FlickGameMode->GuidePadUsed();
+			for (TActorIterator<AFlickPiece> It(GetWorld()); It; ++It)
+				if (CanSelectPieceLocally(*It))
+				{
+					SelectedPiece=*It;
+					SelectedPiece->SetSelected(true);
+					bAimingShot=true;
+					break;
+				}
+		}
+		if (bAimingShot && CanSelectPieceLocally(SelectedPiece) && (IsInputKeyDown(Confirm)||WasInputKeyJustReleased(Confirm)))
+		{
+			const FVector2D Stick(GetInputAnalogKeyState(EKeys::Gamepad_LeftX),GetInputAnalogKeyState(EKeys::Gamepad_LeftY));
+			if (Stick.Size()>.18 && GetPawn())
+			{
+				const FVector Forward=GetPawn()->GetActorForwardVector().GetSafeNormal2D();
+				CurrentLaunchResult.Direction=(Forward*Stick.Y+FVector(-Forward.Y,Forward.X,0)*Stick.X).GetSafeNormal();
+			}
+			const float Power=FMath::Clamp(GetInputAnalogKeyState(EKeys::Gamepad_RightTriggerAxis),0.f,1.f);
+			CurrentLaunchResult.NormalizedPower=Power;
+			CurrentLaunchResult.bValidShot=Power>.035f && !CurrentLaunchResult.Direction.IsNearlyZero();
+			AimCursorWorldPoint=SelectedPiece->GetActorLocation()-CurrentLaunchResult.Direction*Power*GetMaxDragDistance();
+			bHasAimCursorPoint=true;
+			UpdatePredictedContact();
+			if (WasInputKeyJustReleased(Confirm))
+			{
+				if (CurrentLaunchResult.bValidShot) SubmitLaunch(SelectedPiece,CurrentLaunchResult.Direction,Power);
+				ClearAiming();
+			}
+			return;
+		}
+	}
 	if (bAimingShot && !CanSelectPieceLocally(SelectedPiece))
 	{
 		ClearAiming();
