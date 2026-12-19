@@ -104,7 +104,7 @@ private:
 	TSharedRef<SWidget> BuildProfileIdentityCard(bool bExpanded);
 	TSharedRef<SWidget> BuildLockerPage(const TSharedRef<SWidget>& Categories, const TSharedRef<SWidget>& Contents);
 	TSharedRef<SWidget> BuildLockerCategory(int32 Category);
-	TSharedRef<SWidget> BuildLockerPuckCard(int32 Category, int32 Index);
+	TSharedRef<SWidget> BuildLockerShowcaseCard(int32 Category, int32 Index);
 	void EquipLockerItem(int32 Category, int32 Index);
 	TSharedRef<SWidget> BuildRankedProfilePanel();
 	TSharedRef<SWidget> BuildProfileStatsPanel();
@@ -335,6 +335,7 @@ private:
 	FVector2D ViewportLocalSize = FVector2D(1920.0f, 1080.0f);
 	double FooterTickerElapsed = 0.0;
 	bool bFooterTickerWasVisible = false;
+	TSharedPtr<class FFlickPlaylistPreview> PlaylistPreview;
 	EFlickPlayPlaylist SelectedPlayPlaylist = EFlickPlayPlaylist::None;
 	int32 SelectedPlayFormat = 0;
 	EFlickTrainingActivity SelectedTrainingActivity = EFlickTrainingActivity::None;
@@ -350,6 +351,11 @@ private:
 	int32 SelectedBannerStyle = 0;
 	int32 SelectedBannerTag = 0;
 	int32 SelectedAvatarBorder = 0;
+	int32 SelectedLoadingScreen = 0;
+	TSharedPtr<class SBox> LoadingPreviewHost;
+	TSharedPtr<SButton> LoadingPreviewButton;
+	FReply OpenLoadingPreview();
+	FReply CloseLoadingPreview();
 	int32 SelectedLockerCategory = 0;
 	int32 PendingCollection = INDEX_NONE;
 	double CollectionConfirmUntil = 0;

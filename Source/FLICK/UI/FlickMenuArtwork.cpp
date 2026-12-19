@@ -39,6 +39,7 @@ FVector2f FlickMenuArtwork::AuthoredSize(const EFlickMenuArtwork Artwork)
 void SFlickMenuArtwork::Construct(const FArguments& Args)
 {
 	Artwork = Args._Artwork;
+	Clip = Args._Clip;
 	CutSize = Args._CutSize;
 	Selected = Args._Selected;
 	bShadeForText = Args._ShadeForText;
@@ -50,9 +51,16 @@ void SFlickMenuArtwork::Construct(const FArguments& Args)
 
 void SFlickMenuArtwork::Tick(const FGeometry&, double, float Delta)
 {
-	if (Selected.IsSet())
+	if (Clip.Player || Selected.IsSet())
 	{
-		const float Next = FMath::FInterpConstantTo(Focus, Selected.Get() ? 1.f : 0.f, Delta, 5.5f);
+		const float NextOpacity = Clip.Player ? Clip.Player->Opacity(Clip.Name) : 0.f;
+		if (NextOpacity != ClipOpacity)
+		{
+			ClipOpacity = NextOpacity;
+			Invalidate(EInvalidateWidgetReason::Paint);
+		}
+		const bool bZoom = Clip.Player ? Clip.Player->Zoomed(Clip.Name) : Selected.Get();
+		const float Next = FMath::FInterpConstantTo(Focus, bZoom ? 1.f : 0.f, Delta, 5.5f);
 		if (Next != Focus)
 		{
 			Focus = Next;
@@ -74,7 +82,7 @@ void SFlickMenuArtwork::Tick(const FGeometry&, double, float Delta)
 #endif
 	if (Texture.IsValid() && !Texture->GetResource()) return;
 	Brush.SetResourceObject(Texture.Get());
-	SetCanTick(Selected.IsBound());
+	SetCanTick(Clip.Player.IsValid() || Selected.IsBound());
 	Invalidate(EInvalidateWidgetReason::Paint);
 }
 
@@ -112,7 +120,7 @@ int32 SFlickMenuArtwork::OnPaint(const FPaintArgs&, const FGeometry& Geometry, c
 		CachedPolygonSize = Size;
 	}
 	const auto& Transform = Geometry.GetAccumulatedRenderTransform();
-	const float Gain = Selected.IsSet() ? .81f + .19f * Ease : 1.f;
+	const float Gain = Selected.IsSet() ? .81f + .19f * (Selected.Get() ? 1.f : Ease) : 1.f;
 	const FLinearColor Tint = Style.GetColorAndOpacityTint() * FLinearColor(Gain, Gain, Gain, 1.f);
 	const ESlateDrawEffect Effect = bParentEnabled && IsEnabled() ? ESlateDrawEffect::None : ESlateDrawEffect::DisabledEffect;
 	auto& Vertices = PaintVertices;
@@ -138,8 +146,25 @@ int32 SFlickMenuArtwork::OnPaint(const FPaintArgs&, const FGeometry& Geometry, c
 		for (int32 Index = 1; Index + 1 < Polygon.Num(); ++Index)
 			Indices.Append({Start,static_cast<SlateIndex>(Start+Index),static_cast<SlateIndex>(Start+Index+1)});
 	}
-	FSlateDrawElement::MakeCustomVerts(Elements, Layer, Brush.GetRenderingResource(), Vertices, Indices, nullptr, 0, 0, Effect);
-	if (!bShadeForText) return Layer;
+	int32 ImageLayer = Layer;
+	if (ClipOpacity < 1.f)
+		FSlateDrawElement::MakeCustomVerts(Elements, Layer, Brush.GetRenderingResource(), Vertices, Indices, nullptr, 0, 0, Effect);
+	if (ClipOpacity > 0.f && Clip.Player && Clip.Player->Opacity(Clip.Name) > 0.f)
+	{
+		// Independent cover crop for the film, sharing the still's clipped silhouette.
+		constexpr float FilmAspect = float(FFlickPlaylistPreview::Width) / FFlickPlaylistPreview::Height;
+		const FVector2f Span = FVector2f(FMath::Min(1.f, Aspect / FilmAspect), FMath::Min(1.f, FilmAspect / Aspect));
+		for (auto& Vertex : Vertices)
+		{
+			const FVector2f Point = (FVector2f(Vertex.TexCoords[0], Vertex.TexCoords[1]) - Min) / (Max - Min);
+			const FVector2f UV = FVector2f(.5f,.5f) + (Point - FVector2f(.5f,.5f)) * Span;
+			Vertex.TexCoords[0] = UV.X;
+			Vertex.TexCoords[1] = UV.Y;
+			Vertex.Color.A = FMath::RoundToInt(Vertex.Color.A * ClipOpacity);
+		}
+		FSlateDrawElement::MakeCustomVerts(Elements, ++ImageLayer, Clip.Player->GetBrush().GetRenderingResource(), Vertices, Indices, nullptr, 0, 0, Effect);
+	}
+	if (!bShadeForText) return ImageLayer;
 
 	// Soft lower scrim, not an opaque rectangular text band. Each horizontal
 	// slice follows the same cut silhouette as the image, including the corners.
@@ -170,6 +195,6 @@ int32 SFlickMenuArtwork::OnPaint(const FPaintArgs&, const FGeometry& Geometry, c
 				static_cast<SlateIndex>(I + 1), static_cast<SlateIndex>(I + 3), static_cast<SlateIndex>(I + 2)});
 		}
 	}
-	FSlateDrawElement::MakeCustomVerts(Elements, Layer + 1, FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"))->GetRenderingResource(), Vertices, Indices, nullptr, 0, 0, Effect);
-	return Layer + 1;
+	FSlateDrawElement::MakeCustomVerts(Elements, ImageLayer + 1, FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"))->GetRenderingResource(), Vertices, Indices, nullptr, 0, 0, Effect);
+	return ImageLayer + 1;
 }

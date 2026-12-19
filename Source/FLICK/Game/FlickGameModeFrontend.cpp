@@ -813,8 +813,7 @@ void AFlickGameMode::SetLockerPreview(const int32 Category)
 		if (LockerSpawnFeedback.IsValid()) LockerSpawnFeedback->Destroy();
 		LockerSpawnFeedback.Reset();
 	}
-	const bool bShowArena = Category >= FlickCosmeticCatalog::PuckCategoryStart
-		&& Category < FlickCosmeticCatalog::CategoryCount;
+	const bool bShowArena = FlickCosmeticCatalog::IsPuckCategory(Category) || FlickCosmeticCatalog::IsEffectCategory(Category);
 	if (!bShowArena)
 	{
 		if (LockerPreviewCategory != INDEX_NONE)

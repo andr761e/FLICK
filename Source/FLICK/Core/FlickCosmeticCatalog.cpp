@@ -20,6 +20,7 @@ FString FlickCosmeticCatalog::GetCategoryName(const int32 Category)
 {
 	switch (Category)
 	{
+	case LoadingScreenCategory: return TEXT("LOADING SCREEN");
 	case 0: return TEXT("BANNER");
 	case 1: return TEXT("BANNER TAG");
 	case 2: return TEXT("AVATAR BORDER");
@@ -36,6 +37,7 @@ FString FlickCosmeticCatalog::GetConfigKey(const int32 Category)
 {
 	switch (Category)
 	{
+	case LoadingScreenCategory: return TEXT("LoadingScreen");
 	case 0: return TEXT("BannerStyle");
 	case 1: return TEXT("BannerTag");
 	case 2: return TEXT("AvatarBorder");
@@ -88,6 +90,12 @@ const TArray<FString>& FlickCosmeticCatalog::GetItems(const int32 Category)
 		TEXT("PRISM FLASH"), TEXT("SMOKE PUFF")};
 	switch (Category)
 	{
+	case LoadingScreenCategory:
+	{
+		static const TArray<FString> Screens = { TEXT("FACE OFF"), TEXT("STARTING GRID"), TEXT("CORNER POCKET"),
+			TEXT("DEAD CENTRE"), TEXT("HOUSE RULES"), TEXT("FIRST IMPACT") };
+		return Screens;
+	}
 	case 0: return Banners;
 	case 1: return Tags;
 	case 2: return Borders;
@@ -96,6 +104,13 @@ const TArray<FString>& FlickCosmeticCatalog::GetItems(const int32 Category)
 	case KnockoutCategory: return Knockouts;
 	default: return PuckSkins;
 	}
+}
+
+int32 FlickCosmeticCatalog::LoadLoadingScreen()
+{
+	int32 Index = 0;
+	GConfig->GetInt(TEXT("FLICK.ProfileCosmetics"), *GetConfigKey(LoadingScreenCategory), Index, GGameUserSettingsIni);
+	return GetItems(LoadingScreenCategory).IsValidIndex(Index) ? Index : 0;
 }
 
 TArray<int32> FlickCosmeticCatalog::LoadPuckSkins()

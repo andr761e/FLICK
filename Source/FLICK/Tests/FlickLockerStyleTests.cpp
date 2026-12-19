@@ -11,6 +11,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/ScopeExit.h"
 #include "UI/FlickLockerStyle.h"
+#include "Core/FlickCosmeticCatalog.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFlickLockerArtworkTest, "FLICK.UI.LockerArtwork",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -115,7 +116,9 @@ bool FFlickLockerLayoutTest::RunTest(const FString& Parameters)
 	using namespace FlickLockerStyle;
 	TestEqual(TEXT("Three cards and two gaps fit the contents rail exactly"), 3 * CardWidth + 2 * CardGap, ContentsWidth);
 	TestTrue(TEXT("Both rows fit below the locker header"), 2 * CardHeight + CardGap < 520);
-	TestTrue(TEXT("All fifteen categories fit without shrinking text"), 15 * CategoryHeight + 100 < 600);
+	TestTrue(TEXT("All locker categories fit in the rail"), FlickCosmeticCatalog::CategoryCount * (CategoryHeight + 1) + 115 < 590);
+	TestEqual(TEXT("Two stills span the contents rail"), 2 * LoadingCardWidth + CardGap, ContentsWidth);
+	TestTrue(TEXT("All six loading screens fit without scrolling"), 3 * (LoadingCardHeight + CardGap) < 525);
 	for (const float Aspect : {16.f / 9.f, 21.f / 9.f, 2.4f})
 	{
 		const float VerticalTangent = FMath::Tan(FMath::DegreesToRadians(PuckFieldOfView(Aspect) * .5f)) / Aspect;

@@ -5,6 +5,7 @@
 #include "Rendering/RenderingCommon.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Widgets/SLeafWidget.h"
+#include "UI/FlickPlaylistPreview.h"
 
 // Shared, text-free card illustrations. These are not substitutes for the live arena.
 enum class EFlickMenuArtwork : uint8
@@ -27,6 +28,7 @@ class SFlickMenuArtwork final : public SLeafWidget
 public:
 	SLATE_BEGIN_ARGS(SFlickMenuArtwork) : _Artwork(EFlickMenuArtwork::Casual), _CutSize(0), _ShadeForText(false), _TextShadeStart(.30f) {}
 		SLATE_ARGUMENT(EFlickMenuArtwork, Artwork)
+		SLATE_ARGUMENT(FFlickCardClip, Clip)
 		SLATE_ARGUMENT(float, CutSize)
 		SLATE_ARGUMENT(bool, ShadeForText)
 		SLATE_ATTRIBUTE(bool, Selected)
@@ -43,6 +45,8 @@ private:
 	float CutSize = 0;
 	bool bShadeForText = false;
 	TAttribute<bool> Selected;
+	FFlickCardClip Clip;
+	float ClipOpacity = 0.f;
 	float Focus = 0.f;
 	float TextShadeStart = .30f;
 	FMargin EdgeFade;

@@ -46,6 +46,8 @@ FReply SFlickGameLayer::AcquireShopItem()
 
 FReply SFlickGameLayer::OnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 {
+	if (LoadingPreviewHost && LoadingPreviewHost->GetVisibility().IsVisible()
+		&& (Event.GetKey() == EKeys::Escape || Event.GetKey() == EKeys::Gamepad_FaceButton_Right)) return CloseLoadingPreview();
 	if (SelectedShopItem != INDEX_NONE && GetScreenVisibility(EFlickFrontendScreen::ItemShop) == EVisibility::Visible
 		&& (Event.GetKey() == EKeys::Escape || Event.GetKey() == EKeys::Gamepad_FaceButton_Right)) return CloseShopItem();
 	return SCompoundWidget::OnPreviewKeyDown(Geometry, Event);

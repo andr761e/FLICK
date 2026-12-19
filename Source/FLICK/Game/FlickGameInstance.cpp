@@ -9,6 +9,8 @@
 #include "Core/FlickPieceArchetypeRules.h"
 #include "Core/FlickVisualSettings.h"
 #include "MoviePlayer.h"
+#include "UI/FlickLoadingScreen.h"
+#include "Core/FlickCosmeticCatalog.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Images/SThrobber.h"
@@ -444,39 +446,12 @@ void UFlickGameInstance::PrepareTravelPresentation(const FString& StatusText)
 	static int32 NextTip = 0;
 	const FText Tip = FText::FromString(Tips[NextTip]);
 	NextTip = (NextTip + 1) % UE_ARRAY_COUNT(Tips);
-	FSlateFontInfo StatusFont = FCoreStyle::GetDefaultFontStyle("Bold", 18);
-	StatusFont.LetterSpacing = 180;
 	FLoadingScreenAttributes LoadingScreen;
 	LoadingScreen.MinimumLoadingScreenDisplayTime = 0.0f;
 	LoadingScreen.bAutoCompleteWhenLoadingCompletes = false;
 	LoadingScreen.bWaitForManualStop = true;
 	LoadingScreen.bMoviesAreSkippable = false;
-	LoadingScreen.WidgetLoadingScreen =
-		SNew(SOverlay)
-		+ SOverlay::Slot()
-		[
-			SNew(SBorder)
-			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-			.BorderBackgroundColor(FLinearColor(0.0f, 0.002f, 0.006f, 1.0f))
-		]
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
-		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-			[
-				SNew(SThrobber).NumPieces(3).Animate(SThrobber::All)
-			]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(22.0f, 0.0f, 0.0f, 0.0f)
-			[
-				SNew(STextBlock)
-				.Text(FText::FromString(StatusText))
-				.Font(StatusFont)
-				.ColorAndOpacity(FLinearColor(0.0f, 0.82f, 1.0f, 1.0f))
-			]
-		]
-		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(28,0,28,54)
-		[SNew(STextBlock).Text(Tip).Font(FCoreStyle::GetDefaultFontStyle("Regular",14))
-			.AutoWrapText(true).Justification(ETextJustify::Center).ColorAndOpacity(FLinearColor(.68f,.82f,.9f))];
+	LoadingScreen.WidgetLoadingScreen = FlickLoadingScreen::Make(FlickCosmeticCatalog::LoadLoadingScreen(), FText::FromString(StatusText), Tip);
 	GetMoviePlayer()->SetupLoadingScreen(LoadingScreen);
 	bStartupLoadingScreenConfigured = GetMoviePlayer()->PlayMovie();
 }

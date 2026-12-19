@@ -93,7 +93,9 @@ TSharedRef<SWidget> SFlickGameLayer::BuildPracticeMenu()
 		Button->SetContent(SNew(SOverlay)
 			+ SOverlay::Slot()[SNew(SFlickAngularBorder).HomeSurface(true).CutSize(13).UseAccentForOutline(true).Padding(1.5f)
 				.BackgroundColor(Panel).AccentColor_Lambda([Active]() { return Active() ? Brand : Cyan.CopyWithNewOpacity(.52f); })
-				[SNew(SFlickMenuArtwork).Artwork(Artwork[Category]).CutSize(11.5f).ShadeForText(true).TextShadeStart(.68f).EdgeFade(FMargin(140,0,0,0))]]
+				[SNew(SFlickMenuArtwork).Artwork(Artwork[Category])
+					.Clip(PlaylistPreview->Bind(Button, FlickMenuArtwork::AssetName(Artwork[Category])))
+					.CutSize(11.5f).ShadeForText(true).TextShadeStart(.68f).EdgeFade(FMargin(140,0,0,0))]]
 			+ SOverlay::Slot().Padding(28,18,22,16)
 				[SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()

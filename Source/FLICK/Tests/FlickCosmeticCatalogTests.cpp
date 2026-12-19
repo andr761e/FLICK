@@ -2,6 +2,8 @@
 
 #include "Core/FlickCosmeticCatalog.h"
 #include "Misc/AutomationTest.h"
+#include "UI/FlickLoadingScreen.h"
+#include "ImageUtils.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FFlickCosmeticCatalogTest,
@@ -11,7 +13,26 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FFlickCosmeticCatalogTest::RunTest(const FString& Parameters)
 {
 	TestEqual(TEXT("Locker contains profile, puck, and effect categories"),
-		FlickCosmeticCatalog::CategoryCount, 6 + FlickPieceArchetypeRules::ArchetypeCount);
+		FlickCosmeticCatalog::CategoryCount, 7 + FlickPieceArchetypeRules::ArchetypeCount);
+	constexpr int32 Loading = FlickCosmeticCatalog::LoadingScreenCategory;
+	TestEqual(TEXT("Loading screen config key"), FlickCosmeticCatalog::GetConfigKey(Loading), FString(TEXT("LoadingScreen")));
+	TestFalse(TEXT("Loading screens have no puck slot"), FlickCosmeticCatalog::IsPuckCategory(Loading));
+	TestFalse(TEXT("Loading screens have no effect slot"), FlickCosmeticCatalog::IsEffectCategory(Loading));
+	TestEqual(TEXT("Six stills are available"), FlickCosmeticCatalog::GetItems(Loading).Num(), 6);
+	TestEqual(TEXT("Invalid index uses the first still"), FlickLoadingScreen::Path(-1, false), FlickLoadingScreen::Path(0, false));
+	for (int32 Index = 0; Index < FlickCosmeticCatalog::GetItems(Loading).Num(); ++Index)
+	{
+		for (bool bSmall : { false, true })
+		{
+			const FString File = FlickLoadingScreen::Path(Index, bSmall);
+			FImage Image;
+			if (TestTrue(*File, FImageUtils::LoadImage(*File, Image)))
+			{
+				TestEqual(TEXT("Render width"), Image.SizeX, bSmall ? 512 : 2560);
+				TestEqual(TEXT("Render height"), Image.SizeY, bSmall ? 288 : 1440);
+			}
+		}
+	}
 	TestEqual(TEXT("Existing banner config key remains compatible"), FlickCosmeticCatalog::GetConfigKey(0), FString(TEXT("BannerStyle")));
 	TestEqual(TEXT("Existing tag config key remains compatible"), FlickCosmeticCatalog::GetConfigKey(1), FString(TEXT("BannerTag")));
 	TestEqual(TEXT("Existing border config key remains compatible"), FlickCosmeticCatalog::GetConfigKey(2), FString(TEXT("AvatarBorder")));

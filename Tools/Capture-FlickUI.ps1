@@ -53,8 +53,9 @@ param(
     [ValidateRange(-1, 8)]
     [int]$LineupHover = -1,
     [switch]$LineupRadar,
-    [ValidateRange(0, 14)]
+    [ValidateRange(0, 15)]
     [int]$LockerCategory = 0,
+    [switch]$LoadingPreview,
     [ValidateRange(-1, 64)]
     [int]$LockerItem = -1,
     [ValidateRange(0, 4)]
@@ -217,6 +218,7 @@ foreach ($screenName in $Screen) {
         ('-ShaderWorkingDir="{0}/"' -f (Join-Path $projectRoot 'Intermediate\UIShaders').Replace('\', '/')),
         ('-abslog="{0}"' -f $logPath)
     ) + $(if ($GraphicsAPI -eq 'D3D11') { @('-d3d11') } else { @() }) + $previewFlags[$screenName]
+    if ($LoadingPreview -and $screenName -eq 'Customize' -and $selectedLockerCategory -eq 15) { $arguments += '-FlickLoadingPreview' }
     if (-not $EnableAudio) { $arguments += '-nosound' }
     if ($HideControlOverview) {
         $arguments += '-ini:GameUserSettings:[FLICK.GameplaySettings]:ControlOverviewEnabled=False'

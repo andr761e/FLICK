@@ -10,7 +10,9 @@ namespace FlickLockerStyle
 	constexpr float CardWidth = 190;
 	constexpr float CardHeight = 204;
 	constexpr float CardGap = 8;
-	constexpr float CategoryHeight = 31;
+	constexpr float CategoryHeight = 28;
+	constexpr float LoadingCardWidth = (ContentsWidth - CardGap) * .5f;
+	constexpr float LoadingCardHeight = (LoadingCardWidth - 3.f) * 9.f / 16.f + 3.f;
 	inline const FVector CameraOffset(-88, -207, 131);
 	constexpr float PuckFocusHeight = 20;
 	constexpr float PuckHorizontalFov = 74;

@@ -137,7 +137,7 @@ namespace FlickPlaylistWidgets
 				.BackgroundColor(FlickUITheme::Panel).Padding(FMargin(18, 6))[Content]];
 	}
 
-	inline TSharedRef<SWidget> Card(const EFlickMenuArtwork Artwork, const TAttribute<bool>& Active,
+	inline TSharedRef<SWidget> Card(const EFlickMenuArtwork Artwork, const FFlickCardClip& Clip, const TAttribute<bool>& Active,
 		const TSharedRef<SWidget>& Content, const float ArtworkWidth = 0)
 	{
 		return SNew(SFlickAngularBorder).HomeSurface(true).CutSize(12).Padding(1.5f).UseAccentForOutline(true)
@@ -149,7 +149,7 @@ namespace FlickPlaylistWidgets
 				SNew(SOverlay)
 				+ SOverlay::Slot().HAlign(ArtworkWidth > 0 ? HAlign_Right : HAlign_Fill)
 				[SNew(SBox).WidthOverride(ArtworkWidth > 0 ? FOptionalSize(ArtworkWidth) : FOptionalSize())
-					[SNew(SFlickMenuArtwork).Artwork(Artwork).Selected(Active).CutSize(10.5f).ShadeForText(true)]]
+					[SNew(SFlickMenuArtwork).Artwork(Artwork).Clip(Clip).Selected(Active).CutSize(10.5f).ShadeForText(true)]]
 				+ SOverlay::Slot().VAlign(VAlign_Bottom).Padding(22, 16)[Content]
 				+ SOverlay::Slot()[SNew(SSelectionEdge).Active(Active)]
 			];

@@ -21,10 +21,10 @@ namespace FlickLockerWidgets
 			const auto Shade = [&](float Alpha) { return FLinearColor(.001f, .004f, .007f, Alpha * Style.GetColorAndOpacityTint().A); };
 			FSlateDrawElement::MakeGradient(Elements, Layer, Geometry.ToPaintGeometry(),
 				{FSlateGradientStop(FVector2f(0, 0), Shade(.65f)), FSlateGradientStop(FVector2f(340, 0), Shade(.65f)),
-				 FSlateGradientStop(FVector2f(770, 0), Shade(.45f)), FSlateGradientStop(FVector2f(960, 0), Shade(0))}, Orient_Horizontal);
+				 FSlateGradientStop(FVector2f(770, 0), Shade(.45f)), FSlateGradientStop(FVector2f(960, 0), Shade(0))}, Orient_Vertical);
 			FSlateDrawElement::MakeGradient(Elements, Layer + 1,
 				Geometry.ToPaintGeometry(FVector2D(Size.X, 190), FSlateLayoutTransform()),
-				{FSlateGradientStop(FVector2f(0, 0), Shade(.5f)), FSlateGradientStop(FVector2f(0, 190), Shade(0))}, Orient_Vertical);
+				{FSlateGradientStop(FVector2f(0, 0), Shade(.5f)), FSlateGradientStop(FVector2f(0, 190), Shade(0))}, Orient_Horizontal);
 			return Layer + 1;
 		}
 	};
@@ -55,6 +55,8 @@ namespace FlickLockerWidgets
 			};
 			if (FlickCosmeticCatalog::IsPuckCategory(Category) || Category == FlickCosmeticCatalog::KnockoutCategory)
 			{ Circle({11, 11}, 8); Circle({11, 11}, 4.5f); }
+			else if (Category == FlickCosmeticCatalog::LoadingScreenCategory)
+			{ Line({{2,4},{20,4},{20,16},{2,16},{2,4}}); Line({{11,16},{11,19}}); Line({{6,19},{16,19}}); }
 			else if (Category == 0)
 			{ Line({{3, 4}, {19, 4}, {19, 18}, {3, 18}, {3, 4}}); Line({{4, 14}, {8, 10}, {12, 14}, {16, 9}, {18, 12}}); }
 			else if (Category == 1)

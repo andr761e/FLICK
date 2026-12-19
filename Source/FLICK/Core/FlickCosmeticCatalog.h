@@ -15,7 +15,11 @@ namespace FlickCosmeticCatalog
 	constexpr int32 TrailCategory = PuckCategoryStart + FlickPieceArchetypeRules::ArchetypeCount;
 	constexpr int32 SpawnCategory = TrailCategory + 1;
 	constexpr int32 KnockoutCategory = SpawnCategory + 1;
-	constexpr int32 CategoryCount = KnockoutCategory + 1;
+	// Display under Player Identity, but keep the existing skin/effect IDs stable.
+	constexpr int32 LoadingScreenCategory = KnockoutCategory + 1;
+	constexpr int32 CategoryCount = LoadingScreenCategory + 1;
+	constexpr bool IsEffectCategory(int32 Category) { return Category >= TrailCategory && Category <= KnockoutCategory; }
+	FLICK_API int32 LoadLoadingScreen();
 
 	FLICK_API bool IsPuckCategory(int32 Category);
 	FLICK_API EFlickPieceArchetype GetPuckArchetype(int32 Category);

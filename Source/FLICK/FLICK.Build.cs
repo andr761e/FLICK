@@ -18,6 +18,8 @@ public class FLICK : ModuleRules
 		RuntimeDependencies.Add("$(ProjectDir)/Content/UI/Banners/*.png", StagedFileType.NonUFS);
 		RuntimeDependencies.Add("$(ProjectDir)/Content/UI/Avatar borders/*.png", StagedFileType.NonUFS);
 		RuntimeDependencies.Add("$(ProjectDir)/Content/FirstContact/*.film", StagedFileType.UFS);
+		RuntimeDependencies.Add("$(ProjectDir)/Content/Playlist/*.film", StagedFileType.UFS);
+		RuntimeDependencies.Add("$(ProjectDir)/Content/UI/Loading/*.jpg", StagedFileType.UFS);
 		PublicDefinitions.Add("WITH_FLICK_STEAMWORKS=1");
 		
 	}

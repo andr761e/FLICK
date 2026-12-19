@@ -110,6 +110,7 @@ void SFlickGameLayer::Construct(const FArguments& InArgs)
 		Skin = FMath::Clamp(Skin, 0, FlickCosmeticCatalog::GetItems(Category).Num() - 1);
 	}
 	SelectedPuckEffects = FlickCosmeticCatalog::LoadPuckEffects();
+	SelectedLoadingScreen = FlickCosmeticCatalog::LoadLoadingScreen();
 	if (const UFlickGameInstance* FlickGameInstance = PlayerController.IsValid()
 		? Cast<UFlickGameInstance>(PlayerController->GetGameInstance())
 		: nullptr)
@@ -165,7 +166,8 @@ void SFlickGameLayer::Construct(const FArguments& InArgs)
 			else if (Category == 2) SelectedAvatarBorder = PreviewItem;
 			else if (FlickCosmeticCatalog::IsPuckCategory(Category))
 				SelectedPuckSkins[Category - FlickCosmeticCatalog::PuckCategoryStart] = PreviewItem;
-			else if (Category >= FlickCosmeticCatalog::TrailCategory)
+			else if (Category == FlickCosmeticCatalog::LoadingScreenCategory) SelectedLoadingScreen = PreviewItem;
+			else if (FlickCosmeticCatalog::IsEffectCategory(Category))
 				SelectedPuckEffects[Category - FlickCosmeticCatalog::TrailCategory] = PreviewItem;
 			GConfig->SetInt(TEXT("FLICK.ProfileCosmetics"), *FlickCosmeticCatalog::GetConfigKey(Category), PreviewItem, GGameUserSettingsIni);
 			GConfig->Flush(false, GGameUserSettingsIni);
@@ -577,6 +579,7 @@ int32 SFlickGameLayer::GetSelectedCosmeticIndex(const int32 Category) const
 	if (Category == 0) return SelectedBannerStyle;
 	if (Category == 1) return SelectedBannerTag;
 	if (Category == 2) return SelectedAvatarBorder;
+	if (Category == FlickCosmeticCatalog::LoadingScreenCategory) return SelectedLoadingScreen;
 	if (FlickCosmeticCatalog::IsPuckCategory(Category))
 	{
 		const int32 Index = Category - FlickCosmeticCatalog::PuckCategoryStart;
@@ -768,6 +771,7 @@ void SFlickGameLayer::Tick(
 	const float InDeltaTime)
 {
 	SCompoundWidget::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
+	if (PlaylistPreview) PlaylistPreview->Tick(InDeltaTime, !bGuideLibrary && GetScreenVisibility(EFlickFrontendScreen::ModeSelect) == EVisibility::Visible);
 	if (SelectedProfileTab != EFlickProfileTab::Customization || GetScreenVisibility(EFlickFrontendScreen::Profile) == EVisibility::Collapsed)
 		PendingCollection = INDEX_NONE;
 
@@ -801,6 +805,11 @@ void SFlickGameLayer::Tick(
 		&& GameMode->GetFrontendScreen() == EFlickFrontendScreen::Profile
 		&& SelectedProfileTab == EFlickProfileTab::Customization
 		? SelectedLockerCategory : INDEX_NONE;
+	if (PreviewCategory != FlickCosmeticCatalog::LoadingScreenCategory && LoadingPreviewHost && LoadingPreviewHost->GetVisibility().IsVisible())
+	{
+		LoadingPreviewHost->SetVisibility(EVisibility::Collapsed);
+		LoadingPreviewHost->SetContent(SNullWidget::NullWidget);
+	}
 	if (GameMode.IsValid() && PreviewCategory != LastLockerPreviewCategory)
 	{
 		GameMode->SetLockerPreview(PreviewCategory);

@@ -615,16 +615,22 @@ TSharedRef<SWidget> SFlickGameLayer::BuildProfile()
 				: Category == FlickCosmeticCatalog::TrailCategory ? TEXT("EFFECTS  //") : TEXT("PUCK APPEARANCES  //")))
 				.Font(DisplayFont(10)).ColorAndOpacity(Cyan)];
 		}
-		LockerCategories->AddSlot().AutoHeight().Padding(0, 0, 0, 1)[BuildLockerCategory(Category)];
+		const bool bLoading = Category == FlickCosmeticCatalog::LoadingScreenCategory;
+		if (!bLoading)
+			LockerCategories->AddSlot().AutoHeight().Padding(0, 0, 0, 1)[BuildLockerCategory(Category)];
+		if (Category == 2)
+			LockerCategories->AddSlot().AutoHeight().Padding(0, 0, 0, 1)[BuildLockerCategory(FlickCosmeticCatalog::LoadingScreenCategory)];
 
 		TSharedRef<SGridPanel> Items = SNew(SGridPanel);
 		const TArray<FString>& Names = FlickCosmeticCatalog::GetItems(Category);
 		for (int32 Index = 0; Index < Names.Num(); ++Index)
 		{
-			if (FlickCosmeticCatalog::IsPuckCategory(Category))
+			if (bLoading || FlickCosmeticCatalog::IsPuckCategory(Category))
 			{
-				Items->AddSlot(Index % 3, Index / 3).Padding(0, 0, Index % 3 == 2 ? 0.f : FlickLockerStyle::CardGap, FlickLockerStyle::CardGap)
-					[BuildLockerPuckCard(Category, Index)];
+				const int32 Across = bLoading ? 2 : 3;
+				Items->AddSlot(Index % Across, Index / Across)
+					.Padding(0, 0, Index % Across == Across - 1 ? 0.f : FlickLockerStyle::CardGap, FlickLockerStyle::CardGap)
+					[BuildLockerShowcaseCard(Category, Index)];
 				continue;
 			}
 			const FLinearColor PreviewAccent = Category == 1 ? GetBannerTagColor(Index)
@@ -724,12 +730,12 @@ TSharedRef<SWidget> SFlickGameLayer::BuildProfile()
 				.Padding(0.0f, 0.0f, 8.0f, 8.0f)[Button];
 		}
 		TSharedRef<SScrollBox> ItemScroller = SNew(SScrollBox) + SScrollBox::Slot()[Items];
-		const int32 Columns = Category <= 1 ? 2 : 3;
-		const float RowStep = Category <= 1 ? 156.0f : Category == 2 ? 174.0f
+		const int32 Columns = Category <= 1 || bLoading ? 2 : 3;
+		const float RowStep = bLoading ? FlickLockerStyle::LoadingCardHeight + FlickLockerStyle::CardGap : Category <= 1 ? 156.0f : Category == 2 ? 174.0f
 			: FlickCosmeticCatalog::IsPuckCategory(Category) ? FlickLockerStyle::CardHeight + FlickLockerStyle::CardGap : 136.0f;
 		// Keep the original six finish cards at the top. Added sets remain reachable
 		// and an equipped item below the initial two rows scrolls into view.
-		ItemScroller->SetScrollOffset(FlickCosmeticCatalog::IsPuckCategory(Category)
+		ItemScroller->SetScrollOffset(bLoading || FlickCosmeticCatalog::IsPuckCategory(Category)
 			? FMath::Max(0, GetSelectedCosmeticIndex(Category) / Columns - 1) * RowStep
 			: (GetSelectedCosmeticIndex(Category) / Columns) * RowStep);
 		LockerContents->AddSlot()
@@ -741,7 +747,8 @@ TSharedRef<SWidget> SFlickGameLayer::BuildProfile()
 				[SNew(SBox).HeightOverride(1)[SNew(SBorder).BorderImage(WhiteBrush()).BorderBackgroundColor(Cyan.CopyWithNewOpacity(.35f))]]
 				+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(CategoryName)).Font(DisplayFont(25)).ColorAndOpacity(Paper)]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 5, 0, 18)
-				[SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("OWNED  %d / %d  //  SELECT AN ITEM TO EQUIP"), Names.Num(), Names.Num()))).Font(DisplayFont(10)).ColorAndOpacity(Muted)]
+				[SNew(STextBlock).Text(FText::FromString(bLoading ? FString(TEXT("SHOWN WHEN JOINING ONLINE MATCHES  //  SELECT TO EQUIP"))
+					: FString::Printf(TEXT("OWNED  %d / %d  //  SELECT AN ITEM TO EQUIP"), Names.Num(), Names.Num()))).Font(DisplayFont(10)).ColorAndOpacity(Muted)]
 				+ SVerticalBox::Slot().FillHeight(1.0f)
 				[
 					ItemScroller

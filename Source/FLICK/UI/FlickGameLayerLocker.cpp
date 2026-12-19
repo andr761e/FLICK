@@ -1,6 +1,27 @@
 #include "UI/FlickGameLayerPrivate.h"
 #include "UI/FlickCosmeticWidgets.h"
 #include "UI/FlickLockerWidgets.h"
+#include "UI/FlickLoadingScreen.h"
+
+FReply SFlickGameLayer::OpenLoadingPreview()
+{
+	if (SelectedLockerCategory != FlickCosmeticCatalog::LoadingScreenCategory) return FReply::Handled();
+	const auto Close = SNew(SButton).ButtonStyle(&TransparentButtonStyle).ContentPadding(0)
+		.HAlign(HAlign_Fill).VAlign(VAlign_Fill).Cursor(EMouseCursor::Hand)
+		.OnClicked(this, &SFlickGameLayer::CloseLoadingPreview)
+		[FlickLoadingScreen::Make(SelectedLoadingScreen, FText::FromString(TEXT("JOINING MATCH")),
+			FText::FromString(TEXT("Preview only. Click anywhere or press Esc to return to your locker.")))];
+	LoadingPreviewHost->SetContent(Close);
+	LoadingPreviewHost->SetVisibility(EVisibility::Visible);
+	return FReply::Handled().SetUserFocus(Close, EFocusCause::SetDirectly);
+}
+
+FReply SFlickGameLayer::CloseLoadingPreview()
+{
+	LoadingPreviewHost->SetVisibility(EVisibility::Collapsed);
+	LoadingPreviewHost->SetContent(SNullWidget::NullWidget);
+	return FReply::Handled().SetUserFocus(LoadingPreviewButton.ToSharedRef(), EFocusCause::SetDirectly);
+}
 
 void SFlickGameLayer::EquipCollection()
 {
@@ -47,12 +68,13 @@ void SFlickGameLayer::EquipLockerItem(const int32 Category, const int32 Index)
 	if (Category == 0) SelectedBannerStyle = Index;
 	else if (Category == 1) SelectedBannerTag = Index;
 	else if (Category == 2) SelectedAvatarBorder = Index;
+	else if (Category == FlickCosmeticCatalog::LoadingScreenCategory) SelectedLoadingScreen = Index;
 	else if (FlickCosmeticCatalog::IsPuckCategory(Category)) SelectedPuckSkins[Category - FlickCosmeticCatalog::PuckCategoryStart] = Index;
-	else SelectedPuckEffects[Category - FlickCosmeticCatalog::TrailCategory] = Index;
+	else if (FlickCosmeticCatalog::IsEffectCategory(Category)) SelectedPuckEffects[Category - FlickCosmeticCatalog::TrailCategory] = Index;
 	GConfig->SetInt(TEXT("FLICK.ProfileCosmetics"), *FlickCosmeticCatalog::GetConfigKey(Category), Index, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 	if (FlickCosmeticCatalog::IsPuckCategory(Category) && PlayerController.IsValid()) PlayerController->SubmitLocalPuckSkins();
-	if (Category >= FlickCosmeticCatalog::TrailCategory && PlayerController.IsValid()) PlayerController->SubmitLocalPuckEffects();
+	if (FlickCosmeticCatalog::IsEffectCategory(Category) && PlayerController.IsValid()) PlayerController->SubmitLocalPuckEffects();
 	if (GameMode.IsValid() && SelectedProfileTab == EFlickProfileTab::Customization) GameMode->SetLockerPreview(Category);
 }
 
@@ -89,7 +111,7 @@ TSharedRef<SWidget> SFlickGameLayer::BuildLockerCategory(const int32 Category)
 	return SNew(SBox).HeightOverride(FlickLockerStyle::CategoryHeight)[Button];
 }
 
-TSharedRef<SWidget> SFlickGameLayer::BuildLockerPuckCard(const int32 Category, const int32 Index)
+TSharedRef<SWidget> SFlickGameLayer::BuildLockerShowcaseCard(const int32 Category, const int32 Index)
 {
 	const auto Equipped = [this, Category, Index]() { return GetSelectedCosmeticIndex(Category) == Index; };
 	TSharedRef<SButton> Button = SNew(SButton).Tag(FName(*FString::Printf(TEXT("LockerItem%d_%d"), Category, Index)))
@@ -98,12 +120,16 @@ TSharedRef<SWidget> SFlickGameLayer::BuildLockerPuckCard(const int32 Category, c
 		.OnClicked_Lambda([this, Category, Index]() { EquipLockerItem(Category, Index); return FReply::Handled(); });
 	const TWeakPtr<SButton> Weak = Button;
 	const auto Active = [Equipped, Weak]() { const auto Pinned = Weak.Pin(); return Equipped() || (Pinned.IsValid() && (Pinned->IsHovered() || Pinned->HasKeyboardFocus())); };
+	const bool bLoading = Category == FlickCosmeticCatalog::LoadingScreenCategory;
+	TSharedRef<SWidget> Art = bLoading ? FlickLoadingScreen::CardImage(Index)
+		: StaticCastSharedRef<SWidget>(SNew(SFlickPuckThumbnail).View(EFlickPuckThumbnailView::Locker)
+			.CutSize(8.5f).EdgeFade(FMargin(14,34,14,52))
+			.Archetype(FlickCosmeticCatalog::GetPuckArchetype(Category)).Skin(Index));
 	static const FSlateRoundedBoxBrush CheckBackground(Brand, 10.f);
 	Button->SetContent(SNew(SFlickAngularBorder).HomeSurface(true).RefinedSurface(true).CutSize(10).Padding(1.5f).UseAccentForOutline(true)
 		.BackgroundColor(Panel).AccentColor_Lambda([Active]() { return Active() ? Brand : Cyan.CopyWithNewOpacity(.45f); })
 		[SNew(SOverlay)
-			+ SOverlay::Slot()[SNew(SFlickPuckThumbnail).View(EFlickPuckThumbnailView::Locker).CutSize(8.5f).EdgeFade(FMargin(14,34,14,52))
-				.Archetype(FlickCosmeticCatalog::GetPuckArchetype(Category)).Skin(Index)]
+			+ SOverlay::Slot()[Art]
 			+ SOverlay::Slot().VAlign(VAlign_Bottom).Padding(14, 10)
 			[SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()
@@ -116,7 +142,8 @@ TSharedRef<SWidget> SFlickGameLayer::BuildLockerPuckCard(const int32 Category, c
 				[SNew(SBorder).BorderImage(&CheckBackground).Padding(0).VAlign(VAlign_Center)
 					[SNew(STextBlock).Text(FText::FromString(TEXT("\u2713"))).Font(UiFont(12, true)).ColorAndOpacity(Ink).Justification(ETextJustify::Center)]]]
 			+ SOverlay::Slot()[SNew(FlickPlaylistWidgets::SSelectionEdge).Active_Lambda(Active)]]);
-	return SNew(SBox).WidthOverride(FlickLockerStyle::CardWidth).HeightOverride(FlickLockerStyle::CardHeight)[Button];
+	return SNew(SBox).WidthOverride(bLoading ? FlickLockerStyle::LoadingCardWidth : FlickLockerStyle::CardWidth)
+		.HeightOverride(bLoading ? FlickLockerStyle::LoadingCardHeight : FlickLockerStyle::CardHeight)[Button];
 }
 
 TSharedRef<SWidget> SFlickGameLayer::BuildLockerPage(const TSharedRef<SWidget>& Categories, const TSharedRef<SWidget>& Contents)
@@ -152,11 +179,13 @@ TSharedRef<SWidget> SFlickGameLayer::BuildLockerPage(const TSharedRef<SWidget>& 
 						{ return GetSelectedCosmeticIndex(Category) == Finish() ? Cyan : Hairline; })]]
 				]]];
 	}
-	return SNew(SOverlay)
+	LoadingPreviewHost = SNew(SBox).Visibility(EVisibility::Collapsed);
+	auto Page = SNew(SOverlay)
 		+ SOverlay::Slot()[SNew(FlickLockerWidgets::SReadabilityShade)]
 		+ SOverlay::Slot()
 		[
 		SNew(SBox).Padding(FMargin(44, 18, 44, 26))
+			.Visibility_Lambda([this]() { return LoadingPreviewHost->GetVisibility().IsVisible() ? EVisibility::Collapsed : EVisibility::Visible; })
 	[
 		SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()[FrontendBrandHeader(TEXT("PROFILE  //  CUSTOMIZE"))]
@@ -186,6 +215,18 @@ TSharedRef<SWidget> SFlickGameLayer::BuildLockerPage(const TSharedRef<SWidget>& 
 				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
 				[SNew(SBox).WidthOverride(340).HeightOverride(300).Visibility_Lambda([this]() { return SelectedLockerCategory < FlickCosmeticCatalog::PuckCategoryStart ? EVisibility::Visible : EVisibility::Collapsed; })
 					[BuildProfileIdentityCard(false)]]
+				+ SOverlay::Slot().VAlign(VAlign_Center).Padding(12,0,12,74)
+				[SAssignNew(LoadingPreviewButton,SButton).Tag(TEXT("LoadingScreenPreview"))
+					.ButtonStyle(&TransparentButtonStyle).ContentPadding(0).Cursor(EMouseCursor::Hand)
+					.Visibility_Lambda([this]() { return SelectedLockerCategory == FlickCosmeticCatalog::LoadingScreenCategory ? EVisibility::Visible : EVisibility::Collapsed; })
+					.OnClicked(this,&SFlickGameLayer::OpenLoadingPreview)
+					[SNew(SFlickAngularBorder).HomeSurface(true).CutSize(12).Padding(10)
+						.BackgroundColor(Panel).UseAccentForOutline(true).AccentColor(Cyan)
+						[SNew(SVerticalBox)
+							+ SVerticalBox::Slot().AutoHeight()
+							[SNew(SBox).HeightOverride(292)[FlickLoadingScreen::Thumbnail(TAttribute<int32>::CreateLambda([this]() { return SelectedLoadingScreen; }))]]
+							+ SVerticalBox::Slot().AutoHeight().Padding(0,10,0,2).HAlign(HAlign_Center)
+							[SNew(STextBlock).Text(FText::FromString(TEXT("PREVIEW FULL SCREEN"))).Font(DisplayFont(13)).ColorAndOpacity(Cyan)]]]]
 				+ SOverlay::Slot().VAlign(VAlign_Bottom).Padding(0, 0, 0, 8)
 				[
 					SNew(SVerticalBox)
@@ -223,7 +264,7 @@ TSharedRef<SWidget> SFlickGameLayer::BuildLockerPage(const TSharedRef<SWidget>& 
 					]
 					+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
 					[SNew(STextBlock).Text(FText::FromString(TEXT("AUTOMATIC PREVIEW"))).Font(DisplayFont(9)).ColorAndOpacity(Muted)
-						.Visibility_Lambda([this]() { return SelectedLockerCategory >= FlickCosmeticCatalog::TrailCategory
+						.Visibility_Lambda([this]() { return FlickCosmeticCatalog::IsEffectCategory(SelectedLockerCategory)
 							? EVisibility::HitTestInvisible : EVisibility::Collapsed; })]]]
 				]
 			]
@@ -255,5 +296,10 @@ TSharedRef<SWidget> SFlickGameLayer::BuildLockerPage(const TSharedRef<SWidget>& 
 			]
 		]
 		]
-	];
+	]
+	+ SOverlay::Slot()[LoadingPreviewHost.ToSharedRef()];
+#if !UE_BUILD_SHIPPING
+	if (FParse::Param(FCommandLine::Get(), TEXT("FlickLoadingPreview"))) OpenLoadingPreview();
+#endif
+	return Page;
 }

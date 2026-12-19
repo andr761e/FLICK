@@ -19,6 +19,7 @@ const FFlickPrivateMatchSettings& SFlickGameLayer::GetDisplayedPrivateMatchSetti
 
 TSharedRef<SWidget> SFlickGameLayer::BuildModeSelect()
 {
+	PlaylistPreview = MakeShared<FFlickPlaylistPreview>();
 	TSharedRef<SButton> BackButton = SNew(SButton)
 		.ButtonStyle(&TransparentButtonStyle)
 		.ContentPadding(0.0f)
@@ -508,7 +509,8 @@ TSharedRef<SWidget> SFlickGameLayer::BuildPlayPlaylistCard(
 		const TSharedPtr<SButton> Button = WeakCardButton.Pin();
 		return Button.IsValid() && (Button->IsHovered() || Button->HasKeyboardFocus());
 	};
-	CardButton->SetContent(FlickPlaylistWidgets::Card(Artwork, TAttribute<bool>::CreateLambda(IsActive),
+	CardButton->SetContent(FlickPlaylistWidgets::Card(Artwork,
+		PlaylistPreview->Bind(CardButton, FlickMenuArtwork::AssetName(Artwork)), TAttribute<bool>::CreateLambda(IsActive),
 		SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Bottom)
 		[
@@ -588,7 +590,8 @@ TSharedRef<SWidget> SFlickGameLayer::BuildTrainingActivityCard(
 		: Activity == EFlickTrainingActivity::FreePlay ? EFlickMenuArtwork::FreePlay
 		: Activity == EFlickTrainingActivity::BotMatch ? EFlickMenuArtwork::BotMatch
 		: Activity == EFlickTrainingActivity::BobBotMatch ? EFlickMenuArtwork::BobVsBot : EFlickMenuArtwork::TrainingPracticeWide;
-	CardButton->SetContent(FlickPlaylistWidgets::Card(Artwork, TAttribute<bool>::CreateLambda(IsActive),
+	CardButton->SetContent(FlickPlaylistWidgets::Card(Artwork,
+		PlaylistPreview->Bind(CardButton, FlickMenuArtwork::AssetName(Artwork)), TAttribute<bool>::CreateLambda(IsActive),
 		SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Bottom)
 		[
@@ -660,6 +663,7 @@ TSharedRef<SWidget> SFlickGameLayer::BuildPlayFormatCard(
 	const EFlickMenuArtwork Artwork = bBob ? EFlickMenuArtwork::Bob : PlayersPerTeam == 1 ? EFlickMenuArtwork::BotMatch
 		: PlayersPerTeam == 2 ? EFlickMenuArtwork::Doubles : EFlickMenuArtwork::Triples;
 	CardButton->SetContent(FlickPlaylistWidgets::Card(Artwork,
+		PlaylistPreview->Bind(CardButton, Artwork == EFlickMenuArtwork::BotMatch ? TEXT("FormatDuel") : FlickMenuArtwork::AssetName(Artwork)),
 		TAttribute<bool>::CreateLambda([IsActive, IsSelected]() { return IsActive() || IsSelected(); }),
 		SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Bottom)
