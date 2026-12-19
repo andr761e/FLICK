@@ -20,6 +20,33 @@ void Write(const TCHAR* Key, int32 Value)
 	GConfig->SetInt(Section, Key, Value, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
+
+bool HasTutorialAward(UFlickProgressionSubsystem* Career)
+{
+	return Career && Career->GetEvents().ContainsByPredicate(
+	    [](const FFlickCareerEvent& E) { return E.Id == TEXT("Tutorial"); });
+}
+
+void MarkCompleted()
+{
+	GConfig->SetBool(Section, TEXT("TutorialCompleted"), true, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+bool HasCompleted(UGameInstance* Instance)
+{
+	bool Completed = false;
+	GConfig->GetBool(Section, TEXT("TutorialCompleted"), Completed, GGameUserSettingsIni);
+	if (Completed) return true;
+
+	// Migrate completed lessons from older builds, or recover from a settings reset.
+	// The Training menu can change the checkpoint without rearming onboarding.
+	if (Read(TEXT("Lessons")) != 255 &&
+	    !HasTutorialAward(Instance ? Instance->GetSubsystem<UFlickProgressionSubsystem>() : nullptr))
+		return false;
+	MarkCompleted();
+	return true;
+}
 } // namespace FirstContact
 
 void AFlickGameMode::PrepareGuide()
@@ -28,8 +55,8 @@ void AFlickGameMode::PrepareGuide()
 	    !GetWorld()->IsGameWorld() || GetWorld()->WorldType == EWorldType::PIE)
 		return;
 	bGuideReduced = FirstContact::Read(TEXT("ReducedMotion")) != 0;
-	bGuideWelcome = FirstContact::Read(TEXT("Lessons")) != 255 && !FApp::IsUnattended() && !GIsEditor &&
-	                FrontendScreen == EFlickFrontendScreen::MainMenu;
+	bGuideWelcome = !FApp::IsUnattended() && !GIsEditor && FrontendScreen == EFlickFrontendScreen::MainMenu &&
+	                !FirstContact::HasCompleted(GetGameInstance());
 #if !UE_BUILD_SHIPPING
 	FString Dir;
 	if (FParse::Param(FCommandLine::Get(), TEXT("FlickGuideWalk")) &&
@@ -197,12 +224,12 @@ void AFlickGameMode::FinishGuide()
 	if (!bGuideBob && GuideWins == 255)
 	{
 		bGuideWelcome = false;
+		FirstContact::MarkCompleted();
 		FirstContact::Write(TEXT("Next"), 0);
 		if (GetGameInstance())
 			if (auto* Career = GetGameInstance()->GetSubsystem<UFlickProgressionSubsystem>())
 			{
-				bGuideAward = !Career->GetEvents().ContainsByPredicate(
-				    [](const FFlickCareerEvent& E) { return E.Id == TEXT("Tutorial"); });
+				bGuideAward = !FirstContact::HasTutorialAward(Career);
 				if (!bWalkGuide) Career->RecordTutorial();
 			}
 	}
