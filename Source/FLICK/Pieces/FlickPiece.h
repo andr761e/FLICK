@@ -6,6 +6,7 @@
 #include "GameFramework/Actor.h"
 #include "FlickPiece.generated.h"
 
+class AFlickAudioDirector;
 class UPhysicalMaterial;
 class UMaterialInstanceDynamic;
 class UPrimitiveComponent;
@@ -185,6 +186,11 @@ private:
 	TObjectPtr<UMaterialInstanceDynamic> TeamIndicatorMaterial;
 	void UpdateTestArenaVisuals();
 	void UpdateArrivalVisuals();
+	AFlickAudioDirector* LocalAudio();
+	TWeakObjectPtr<AFlickAudioDirector> CachedAudio;
+	float LastArrivalCueStart = -1.f;
+	bool bPlayedGather = false;
+	bool bPlayedLanding = false;
 	void UpdateCosmeticTrail(float DeltaSeconds);
 	void UpdateCollectionTrail(float DeltaSeconds);
 	UPROPERTY(Transient)

@@ -1,4 +1,5 @@
 #include "Game/FlickProgressionSubsystem.h"
+#include "Audio/FlickAudioDirector.h"
 #include "Core/FlickChallengeCatalog.h"
 #include "Core/FlickPracticeCatalog.h"
 #include "Core/FlickLog.h"
@@ -182,7 +183,14 @@ void UFlickProgressionSubsystem::AcceptMatch(const FFlickCareerEvent& Report)
  if(!Report.bEligible || Report.Id.IsEmpty()) return;
  FFlickCareerEvent E=Report; E.Kind=0; // XP was calculated by the match authority, using its tuning.
  AwardStartXP=TotalXP;
- if(Add(E)) { const int64 Before=TotalXP; if(E.CompletionXP>0) Challenges(); E.BonusXP=int32(TotalXP-Before); LastAward=E; LastAwardAt=FPlatformTime::Seconds(); Save(); }
+ if(Add(E))
+ {
+  const int64 Before=TotalXP;
+  if(E.CompletionXP>0) Challenges();
+  E.BonusXP=int32(TotalXP-Before);
+  LastAward=E; LastAwardAt=FPlatformTime::Seconds(); Save();
+  if (E.BonusXP > 0) AFlickAudioDirector::Menu(GetWorld(), EFlickMenuCue::Challenge);
+ }
 }
 void UFlickProgressionSubsystem::RecordPractice(int32 C,int32 D,int32 Score)
 {

@@ -23,6 +23,8 @@ public class FLICK : ModuleRules
 			RuntimeDependencies.Add("$(ProjectDir)/Content/UI/Banners/" + Banner + ".png", StagedFileType.NonUFS);
 		}
 		RuntimeDependencies.Add("$(ProjectDir)/Content/UI/Avatar borders/*.png", StagedFileType.NonUFS);
+		RuntimeDependencies.Add("$(ProjectDir)/Content/Audio/Radio/*.pcm", StagedFileType.UFS);
+		RuntimeDependencies.Add("$(ProjectDir)/Content/Audio/FLICK.sfx", StagedFileType.UFS);
 		RuntimeDependencies.Add("$(ProjectDir)/Content/FirstContact/*.film", StagedFileType.UFS);
 		RuntimeDependencies.Add("$(ProjectDir)/Content/Playlist/*.film", StagedFileType.UFS);
 		RuntimeDependencies.Add("$(ProjectDir)/Content/UI/Loading/*.jpg", StagedFileType.UFS);

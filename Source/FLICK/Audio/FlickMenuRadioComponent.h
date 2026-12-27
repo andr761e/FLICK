@@ -30,6 +30,8 @@ private:
 #endif
 	void RequestTrack();
 	void StartTrack(const TArray<int16>& Samples);
+	void QueueMore(const TArray<int16>& Samples);
+	int32 NextSample = 0;
 	void SuspendPlayback();
 	bool IsMenuContext() const;
 	UPROPERTY(Transient) TObjectPtr<UAudioComponent> Music;

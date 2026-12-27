@@ -191,12 +191,14 @@ public:
 		const FVector& Direction,
 		float NormalizedPower);
 	void NotifyPieceSelected(const AFlickPiece* Piece) const;
+	AFlickAudioDirector* GetAudioDirector() const { return AudioDirector; }
 	void NotifyPieceImpact(
 		AFlickPiece* Piece,
 		AFlickPiece* OtherPiece,
 		const FVector& ImpactLocation,
 		float ImpactVelocityChange);
-	void NotifyArenaImpact(AFlickPiece* Piece, UPrimitiveComponent* OtherComponent, const FVector& ImpactLocation, float ImpactVelocityChange);
+	void NotifyArenaImpact(AFlickPiece* Piece, UPrimitiveComponent* OtherComponent, const FVector& ImpactLocation,
+		float ImpactVelocityChange, bool bRecordContact);
 
 	EFlickFrontendScreen GetFrontendScreen() const { return FrontendScreen; }
 	EFlickFrontendScreen GetSettingsReturnScreen() const { return SettingsReturnScreen; }

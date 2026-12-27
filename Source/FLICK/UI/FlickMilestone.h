@@ -20,10 +20,12 @@ public:
  };
  SLATE_BEGIN_ARGS(SFlickMilestone) {}
   SLATE_ATTRIBUTE(FResult, Result)
+  SLATE_EVENT(FSimpleDelegate, OnPromotion)
  SLATE_END_ARGS()
  void Construct(const FArguments& Args)
  {
   Result = Args._Result;
+  OnPromotion = Args._OnPromotion;
   SetVisibility(EVisibility::HitTestInvisible);
   ForceVolatile(true);
   ChildSlot.HAlign(HAlign_Center).VAlign(VAlign_Center)
@@ -53,6 +55,7 @@ public:
   if (Match!=R.Match)
   {
    Match=R.Match;
+   bPromotionPlayed=false;
    Rating={}; Award=0; RankStart=XPStart=-100;
   }
 
@@ -70,6 +73,12 @@ public:
   }
   Ranked=Now>=RankStart && Now<RankStart+Duration;
   Age=Ranked ? Now-RankStart : Leveled() ? Now-XPStart : -1;
+  // The mechanical strike in U07A starts 430 ms into the low swell.
+  if (Ranked && !bPromotionPlayed && Age >= Reveal-.430f)
+  {
+   bPromotionPlayed=true;
+   OnPromotion.ExecuteIfBound();
+  }
  }
  virtual int32 OnPaint(const FPaintArgs& Args,const FGeometry& G,const FSlateRect& Cull,
   FSlateWindowElementList& Out,int32 Z,const FWidgetStyle& Style,bool Enabled) const override
@@ -183,6 +192,8 @@ private:
  static float Smooth(float T){return FlickRankTransition::Smooth(T);}
  static float Phase(float T,float Start,float Length){return FlickRankTransition::Phase(T,Start,Length);}
  bool Leveled() const {return Award>0 && FlickProgression::Level(Base+Award).Number>FlickProgression::Level(Base).Number;}
+ FSimpleDelegate OnPromotion;
+ bool bPromotionPlayed=false;
  TAttribute<FResult> Result;
  FString Match;
  FFlickRatingUpdate Rating;

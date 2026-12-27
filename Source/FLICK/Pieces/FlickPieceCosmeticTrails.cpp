@@ -1,4 +1,5 @@
 #include "Pieces/FlickPiece.h"
+#include "Audio/FlickAudioDirector.h"
 #include "Core/FlickTrailStyle.h"
 #include "Components/SceneComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -138,6 +139,8 @@ void AFlickPiece::UpdateCollectionTrail(const float DeltaSeconds)
 	}
 	CosmeticRibbon->SetVisibility(TrailPoints.Num() >= 2);
 	if (TrailPoints.Num() < 2) return;
+	if (bMoving && (!bPregamePreview || bCosmeticPreview))
+		if (auto* Audio = LocalAudio()) Audio->Trail(this, PuckTrail, Distance / Dt, Style.Lifetime);
 	FVector CameraRight = FVector::ForwardVector, CameraUp = FVector::RightVector;
 	if (const APlayerController* Viewer = GetWorld()->GetFirstPlayerController())
 		if (Viewer->PlayerCameraManager)

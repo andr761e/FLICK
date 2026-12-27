@@ -1,9 +1,20 @@
 // pause/results, shared controls and dynamic match text
 #include "UI/FlickGameLayerPrivate.h"
+#include "Audio/FlickAudioDirector.h"
 #include "UI/FlickPlaylistWidgets.h"
 
 namespace
 {
+	FOnClicked WithSelectionSound(TWeakObjectPtr<AFlickPlayerController> PC, FOnClicked Action)
+	{
+		return FOnClicked::CreateLambda([PC, Action]()
+		{
+			if (!Action.IsBound()) return FReply::Unhandled();
+			if (PC.IsValid()) AFlickAudioDirector::Menu(PC->GetWorld(), EFlickMenuCue::Select);
+			return Action.Execute();
+		});
+	}
+
 	// Exit is a door/arrow, not a Back or power symbol. Native vectors stay crisp
 	// at every presentation-frame scale and need no new bitmap dependency.
 	class SFlickSessionExitGlyph final : public SLeafWidget
@@ -228,7 +239,7 @@ TSharedRef<SWidget> SFlickGameLayer::BuildPauseOverlay()
 			.HAlign(HAlign_Fill)
 			.VAlign(VAlign_Fill)
 			.Cursor(EMouseCursor::Hand)
-			.OnClicked(OnClicked);
+			.OnClicked(WithSelectionSound(PlayerController, OnClicked));
 
 		const TWeakPtr<SButton> WeakButton = Button;
 		Button->SetContent(
@@ -603,7 +614,7 @@ TSharedRef<SWidget> SFlickGameLayer::MakeMainMenuButton(
 		: Label == TEXT("SETTINGS") ? TEXT("Display, audio & controls") : FString();
 	TSharedRef<SButton> Button = SNew(SButton)
 		.ButtonStyle(&TransparentButtonStyle).ContentPadding(FMargin(28.0f, 0.0f, 25.0f, 0.0f))
-		.HAlign(HAlign_Fill).VAlign(VAlign_Center).OnClicked(OnClicked);
+		.HAlign(HAlign_Fill).VAlign(VAlign_Center).OnClicked(WithSelectionSound(PlayerController, OnClicked));
 	const TWeakPtr<SButton> WeakButton = Button;
 	Button->SetContent(
 		SNew(SHorizontalBox)
@@ -661,7 +672,7 @@ TSharedRef<SWidget> SFlickGameLayer::MakeMenuButton(
 		.ContentPadding(FMargin(12.0f, 6.0f))
 		.HAlign(HAlign_Fill)
 		.VAlign(VAlign_Center)
-		.OnClicked(OnClicked)
+		.OnClicked(WithSelectionSound(PlayerController, OnClicked))
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Fill).Padding(0.0f, 2.0f, 10.0f, 2.0f)

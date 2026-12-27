@@ -1,6 +1,4 @@
 #include "Online/FlickMatchmakingCoordinatorSubsystem.h"
-#include "Audio/FlickAudioDirector.h"
-#include "EngineUtils.h"
 
 #include "Core/FlickLog.h"
 #include "Dom/JsonObject.h"
@@ -406,12 +404,6 @@ bool UFlickMatchmakingCoordinatorSubsystem::TravelToAllocatedMatch(APlayerContro
 	}
 	ReconnectAttempts = 0;
 	LocalController->ClientTravel(BuildTravelAddress(), ETravelType::TRAVEL_Absolute);
-	if (GetWorld())
-		for (TActorIterator<AFlickAudioDirector> It(GetWorld()); It; ++It)
-		{
-			It->PlayLocalNotification(true);
-			break;
-		}
 	return true;
 }
 

@@ -5,6 +5,7 @@
 namespace FlickKnockoutStyle
 {
 	constexpr int32 Count = 20;
+	constexpr float CollapseSeconds = .46f;
 	enum class EPattern : uint8 { Basic, Shock, Sparks, Ice, Fire, Vortex, Lightning, Toxic, Gold,
 		Pixel, Hearts, Water, Spirit, Galaxy, Comic, Confetti, Hologram, Arcane, Prism, Smoke };
 	struct FStyle

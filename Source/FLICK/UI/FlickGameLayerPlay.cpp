@@ -479,6 +479,7 @@ TSharedRef<SWidget> SFlickGameLayer::BuildPlayPlaylistCard(
 		.Cursor(EMouseCursor::Hand)
 		.OnClicked_Lambda([this, Playlist]()
 		{
+			if (GameMode.IsValid()) GameMode->PlayMenuSound(true);
 			if (Playlist == EFlickPlayPlaylist::PrivateMatch)
 			{
 				if (IsDisplayedPartyActive())
@@ -541,6 +542,7 @@ TSharedRef<SWidget> SFlickGameLayer::BuildTrainingActivityCard(
 		.Cursor(EMouseCursor::Hand)
 		.OnClicked_Lambda([this, Activity]()
 		{
+			if (GameMode.IsValid()) GameMode->PlayMenuSound(true);
 			// Only these activities have a submenu here. Immediate-start activities
 			// must leave the training grid selected when their next screen is cancelled.
 			SelectedTrainingActivity = (Activity == EFlickTrainingActivity::FreePlay
@@ -640,6 +642,7 @@ TSharedRef<SWidget> SFlickGameLayer::BuildPlayFormatCard(
 		.Cursor(bAvailable ? EMouseCursor::Hand : EMouseCursor::Default)
 		.OnClicked_Lambda([this, PlayersPerTeam, bBob, FitsDisplayedParty]()
 		{
+			if (GameMode.IsValid()) GameMode->PlayMenuSound(true);
 			if (!FitsDisplayedParty())
 			{
 				return FReply::Handled();

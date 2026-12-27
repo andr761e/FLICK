@@ -6,6 +6,7 @@
 #include "Widgets/Input/SEditableTextBox.h"
 #include "UI/FlickRankResult.h"
 #include "UI/FlickMilestone.h"
+#include "Audio/FlickAudioDirector.h"
 
 
 
@@ -100,7 +101,10 @@ TSharedRef<SWidget> SFlickGameLayer::BuildPostMatchOverlay()
   return State && State->bRankedMatch && (!Ranking || !Ranking->HasRatingUpdateForMatch(State->MatchId)) ? EVisibility::Visible : EVisibility::Collapsed;
  })[Text(FText::FromString(TEXT("COMPETITIVE RESULT SYNCING...")), 11, Brand)]];
  const auto Career=[this]() { return PlayerController.IsValid()?PlayerController->GetGameInstance()->GetSubsystem<UFlickProgressionSubsystem>():nullptr; };
- const auto Stage=SNew(SFlickMilestone).Result_Lambda([this,Career]()
+ const auto Stage=SNew(SFlickMilestone).OnPromotion_Lambda([this]()
+ {
+  if (PlayerController.IsValid()) AFlickAudioDirector::Menu(PlayerController->GetWorld(), EFlickMenuCue::Promotion);
+ }).Result_Lambda([this,Career]()
  {
   SFlickMilestone::FResult R;
   if (const auto* State=GetScoreboardGameState())

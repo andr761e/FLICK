@@ -175,8 +175,8 @@ void AFlickWorldFeedback::UpdateKnockoutEffect()
 		Pattern == EPattern::Spirit || Pattern == EPattern::Arcane;
 	const bool bCloud = Pattern == EPattern::Fire || Pattern == EPattern::Smoke || Pattern == EPattern::Toxic;
 	const float Phase = FMath::Min(1.f, Alpha * 1.65f);
-	const float Collapse = FMath::SmoothStep(0.f,.46f,Age);
-	const float Release = FMath::SmoothStep(.46f,.92f,Age);
+	const float Collapse = FMath::SmoothStep(0.f,FlickKnockoutStyle::CollapseSeconds,Age);
+	const float Release = FMath::SmoothStep(FlickKnockoutStyle::CollapseSeconds,.92f,Age);
 	const float WaveTime = Pattern == EPattern::Vortex ? 1.f-Collapse+Release : Phase;
 	KnockoutMaterials[0]->SetScalarParameterValue(TEXT("MaskShape"), -WaveTime);
 	if (Phase < 1.f)

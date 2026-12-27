@@ -1,4 +1,6 @@
 #include "Feedback/FlickWorldFeedback.h"
+#include "Audio/FlickAudioDirector.h"
+#include "Core/FlickKnockoutStyle.h"
 
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -231,6 +233,23 @@ void AFlickWorldFeedback::Tick(const float DeltaSeconds)
 	}
 	if (Kind == EFlickFeedbackKind::Elimination)
 	{
+		// Defer until the first presentation tick, after replay age is known.
+		// Replay scrubbing can visit the same effect many times.
+		if (!bPlayedBurst)
+		{
+			bPlayedBurst = true;
+			if (ReplayAge < .1f)
+				if (auto* Audio = AFlickAudioDirector::Find(GetWorld()))
+					Audio->Knockout(Style, GetActorLocation(), Appearance.Strength, false);
+		}
+		if (!bPlayedRelease && Age >= FlickKnockoutStyle::CollapseSeconds
+			&& FlickKnockoutStyle::Get(Style).Pattern == FlickKnockoutStyle::EPattern::Vortex)
+		{
+			bPlayedRelease = true;
+			if (ReplayAge < FlickKnockoutStyle::CollapseSeconds + .12f)
+				if (auto* Audio = AFlickAudioDirector::Find(GetWorld()))
+					Audio->Knockout(Style, GetActorLocation(), Appearance.Strength, true);
+		}
 		UpdateKnockoutEffect();
 		return;
 	}

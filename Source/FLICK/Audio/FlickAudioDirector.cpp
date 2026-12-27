@@ -1,4 +1,7 @@
 #include "Audio/FlickAudioDirector.h"
+#include "Audio/FlickSoundBank.h"
+#include "Audio/FlickSoundMix.h"
+#include "Player/FlickPlayerController.h"
 
 #include "Components/AudioComponent.h"
 #include "Game/FlickGameInstance.h"
@@ -18,10 +21,21 @@ AFlickAudioDirector::AFlickAudioDirector()
 	bAlwaysRelevant = true;
 }
 
+void AFlickAudioDirector::BeginPlay()
+{
+	Super::BeginPlay();
+	// One cached read before the first shot, shared across world transitions.
+	if (GetNetMode() != NM_DedicatedServer) FlickSoundBank::Get(FlickSoundBank::Select);
+}
+
 void AFlickAudioDirector::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	// Expire the invitation so reconnects during gameplay stay quiet.
+	if (MatchFoundAt >= 0 && HasAuthority() && GetWorld()->GetTimeSeconds() - MatchFoundAt > 5.f)
+		MatchFoundAt = -1.f;
 	UpdateVoices(FPlatformTime::Seconds(), UGameplayStatics::IsGamePaused(this));
+	if (!Wakes.IsEmpty()) UpdateWakes();
 	if (!bReplayMusicActive || !IsValid(ReplayMusicComponent)) return;
 	const auto* Settings = GetGameInstance<UFlickGameInstance>();
 	ReplayMusicComponent->SetVolumeMultiplier(Settings
@@ -74,6 +88,7 @@ void AFlickAudioDirector::EndPlay(const EEndPlayReason::Type Reason)
 			Voice.Component->Stop();
 			Voice.Component->DestroyComponent();
 		}
+	Wakes.Reset();
 	ActiveVoices.Empty();
 	ReplayMusicComponent = nullptr;
 	ReplayMusicSound = nullptr;
@@ -83,7 +98,7 @@ void AFlickAudioDirector::EndPlay(const EEndPlayReason::Type Reason)
 
 void AFlickAudioDirector::PlayUi(const bool bConfirm)
 {
-	if (!CanPlay(bConfirm ? EFlickGeneratedSoundKind::UiConfirm : EFlickGeneratedSoundKind::UiNavigate, 0.025f))
+	if (!Admit(FlickSoundBank::Select, .025f))
 	{
 		return;
 	}
@@ -172,54 +187,6 @@ void AFlickAudioDirector::PlayLaunch(
 		SafePower);
 }
 
-void AFlickAudioDirector::PlayImpact(
-	const float Strength,
-	const float CombinedMassKg,
-	const EFlickPieceArchetype FirstArchetype,
-	const EFlickPieceArchetype SecondArchetype,
-	const FVector& Location)
-{
-	if (!CanPlay(EFlickGeneratedSoundKind::Impact, 0.045f))
-	{
-		return;
-	}
-	const float SafeStrength = FMath::Clamp(Strength, 0.0f, 1.0f);
-	const float MassPitch = FMath::Clamp(10.0f / FMath::Max(CombinedMassKg, 2.0f), 0.72f, 1.22f);
-	const float Timbre = (GetArchetypeTimbre(FirstArchetype) + GetArchetypeTimbre(SecondArchetype)) * 0.5f;
-	PlayGenerated(
-		EFlickGeneratedSoundKind::Impact,
-		FMath::Lerp(0.09f, 0.26f, SafeStrength),
-		FMath::Lerp(230.0f, 95.0f, SafeStrength),
-		FMath::Lerp(0.22f, 0.92f, SafeStrength),
-		MassPitch,
-		&Location,
-		Timbre,
-		SafeStrength);
-}
-
-void AFlickAudioDirector::PlayRimImpact(
-	const float Strength,
-	const float MassKg,
-	const EFlickPieceArchetype Archetype,
-	const FVector& Location)
-{
-	if (!CanPlay(EFlickGeneratedSoundKind::RimImpact, 0.075f))
-	{
-		return;
-	}
-	const float SafeStrength = FMath::Clamp(Strength, 0.0f, 1.0f);
-	const float MassPitch = FMath::Clamp(5.0f / FMath::Max(MassKg, 1.0f), 0.78f, 1.18f);
-	PlayGenerated(
-		EFlickGeneratedSoundKind::RimImpact,
-		FMath::Lerp(0.16f, 0.42f, SafeStrength),
-		FMath::Lerp(420.0f, 245.0f, SafeStrength),
-		FMath::Lerp(0.32f, 0.88f, SafeStrength),
-		MassPitch,
-		&Location,
-		GetArchetypeTimbre(Archetype),
-		SafeStrength);
-}
-
 void AFlickAudioDirector::PlayRingOut(const FVector& Location)
 {
 	PlayGenerated(EFlickGeneratedSoundKind::RingOut, 0.56f, 220.0f, 0.76f, 1.0f, &Location, 0.5f, 1.0f);
@@ -240,6 +207,11 @@ void AFlickAudioDirector::PlayRoundResult(
 	const bool bDraw,
 	const bool bSeriesComplete)
 {
+	if (bSeriesComplete && !bDraw && Winner != EFlickTeam::None)
+	{
+		MulticastVictory(Winner);
+		return;
+	}
 	const float Root = bDraw ? 293.66f : (Winner == EFlickTeam::Player2 ? 440.0f : 587.33f);
 	PlayGenerated(
 		bSeriesComplete ? EFlickGeneratedSoundKind::MatchWin : EFlickGeneratedSoundKind::RoundWin,
@@ -249,14 +221,26 @@ void AFlickAudioDirector::PlayRoundResult(
 		1.0f);
 }
 
+void AFlickAudioDirector::MulticastVictory_Implementation(EFlickTeam Winner)
+{
+	if (SuppressWorldAudio()) return;
+	const auto* PC = Cast<AFlickPlayerController>(GetWorld()->GetFirstPlayerController());
+	const EFlickTeam Team = PC ? PC->GetLocalTeam() : EFlickTeam::None;
+	if ((Team == Winner || (Team == EFlickTeam::None && GetNetMode() == NM_Standalone))
+		&& Sample(FlickSoundBank::Victory, .76f, 1.f, nullptr)) return;
+
+	// Keep the existing result sting for a loss or spectator viewpoint.
+	FFlickAudioCue Cue;
+	Cue.Kind = uint8(EFlickGeneratedSoundKind::MatchWin);
+	Cue.Duration = 1.4f;
+	Cue.Frequency = Winner == EFlickTeam::Player2 ? 440.f : 587.33f;
+	Cue.Volume = .8f;
+	PlayLocalCue(Cue);
+}
+
 void AFlickAudioDirector::PlaySwitch(const FVector& Location)
 {
 	PlayGenerated(EFlickGeneratedSoundKind::Switch, 0.28f, 660.0f, 0.55f, 1.0f, &Location);
-}
-
-void AFlickAudioDirector::PlayDivider(const FVector& Location)
-{
-	PlayGenerated(EFlickGeneratedSoundKind::Divider, 0.36f, 125.0f, 0.5f, 1.0f, &Location);
 }
 
 void AFlickAudioDirector::PlayPocket(const FVector& Location)
@@ -342,18 +326,17 @@ USoundWaveProcedural* AFlickAudioDirector::CreateSound(
 	const float Timbre,
 	const float Intensity)
 {
-	USoundWaveProcedural* Sound = NewObject<USoundWaveProcedural>(this);
-	if (!Sound)
-	{
-		return nullptr;
-	}
+	return PcmVoice(FlickSoundSynthesis::Render(Kind, Duration, BaseFrequency, Seed, Timbre, Intensity));
+}
 
-	const TArray<int16> Samples = FlickSoundSynthesis::Render(Kind, Duration, BaseFrequency, Seed, Timbre, Intensity);
+USoundWaveProcedural* AFlickAudioDirector::PcmVoice(TConstArrayView<int16> Samples)
+{
 	if (Samples.IsEmpty()) return nullptr;
 
+	USoundWaveProcedural* Sound = NewObject<USoundWaveProcedural>(this);
 	Sound->SetSampleRate(FlickSoundSynthesis::SampleRate);
 	Sound->NumChannels = 1;
-	Sound->Duration = Duration;
+	Sound->Duration = float(Samples.Num()) / FlickSoundSynthesis::SampleRate;
 	Sound->SoundGroup = SOUNDGROUP_Effects;
 	Sound->bLooping = false;
 	Sound->QueueAudio(reinterpret_cast<const uint8*>(Samples.GetData()), Samples.Num() * sizeof(int16));
@@ -402,19 +385,44 @@ void AFlickAudioDirector::PlayLocalCue(const FFlickAudioCue& Cue)
 	const bool bInterfaceSound = Kind == EFlickGeneratedSoundKind::UiNavigate
 		|| Kind == EFlickGeneratedSoundKind::UiConfirm || Kind == EFlickGeneratedSoundKind::TeamPing
 		|| Kind == EFlickGeneratedSoundKind::OwnTurn;
+	if (!FlickSoundMix::Local().Enabled(FlickSoundMix::GeneratedGroup(Kind))) return;
 	const float MixedVolume = Cue.Volume * (bInterfaceSound ? GetInterfaceVolume() : GetEffectsVolume());
 	if (MixedVolume <= KINDA_SMALL_NUMBER)
 	{
 		return;
 	}
 
+	if (!bInterfaceSound && SuppressWorldAudio()) return;
+	int32 Id = 0;
+	switch (Kind)
+	{
+	case EFlickGeneratedSoundKind::UiConfirm: Id = FlickSoundBank::Select; break;
+	case EFlickGeneratedSoundKind::Switch: Id = FlickSoundBank::Switch; break;
+	case EFlickGeneratedSoundKind::RingOut: Id = FlickSoundBank::RingOut; break;
+	case EFlickGeneratedSoundKind::Pocket: Id = FlickSoundBank::Pocket; break;
+	default: break;
+	}
+	if (Id && !FlickSoundBank::Get(Id).IsEmpty())
+	{
+		// Leave room for the cosmetic burst over the ring-out / pocket cue.
+		const float Balance = Id == FlickSoundBank::RingOut ? .49f : Id == FlickSoundBank::Pocket ? .84f : 1.f;
+		if (Id == FlickSoundBank::Select || Admit(Id, .035f))
+			Sample(Id, Cue.Volume * Balance, Cue.Pitch, Cue.bSpatial ? &Cue.Location : nullptr, bInterfaceSound);
+		return;
+	}
 	USoundWaveProcedural* Sound = CreateSound(Kind, Cue.Duration, Cue.Frequency, Cue.Seed, Cue.Timbre, Cue.Intensity);
 	if (!Sound)
 	{
 		return;
 	}
 
-	if (Cue.bSpatial)
+	SpawnVoice(Sound, MixedVolume, Cue.Pitch, Cue.bSpatial ? &Cue.Location : nullptr);
+}
+
+UAudioComponent* AFlickAudioDirector::SpawnVoice(USoundWaveProcedural* Sound, float MixedVolume, float Pitch, const FVector* Position)
+{
+	if (!Sound) return nullptr;
+	if (Position)
 	{
 		if (!SpatialAttenuation)
 		{
@@ -432,53 +440,21 @@ void AFlickAudioDirector::PlayLocalCue(const FFlickAudioCue& Cue)
 		UAudioComponent* Voice = UGameplayStatics::SpawnSoundAtLocation(
 			this,
 			Sound,
-			Cue.Location,
+			*Position,
 			FRotator::ZeroRotator,
 			MixedVolume,
-			Cue.Pitch,
+			Pitch,
 			0.0f,
 			SpatialAttenuation, nullptr, false);
-		TrackVoice(Voice, Sound->Duration, Cue.Pitch, true);
+		TrackVoice(Voice, Sound->Duration, Pitch, true);
+		return Voice;
 	}
 	else
 	{
-		UAudioComponent* Voice = UGameplayStatics::SpawnSound2D(this, Sound, MixedVolume, Cue.Pitch, 0.0f, nullptr, false, false);
-		TrackVoice(Voice, Sound->Duration, Cue.Pitch, false);
+		UAudioComponent* Voice = UGameplayStatics::SpawnSound2D(this, Sound, MixedVolume, Pitch, 0.0f, nullptr, false, false);
+		TrackVoice(Voice, Sound->Duration, Pitch, false);
+		return Voice;
 	}
-}
-
-bool AFlickAudioDirector::CanPlay(const EFlickGeneratedSoundKind Kind, const float MinimumInterval)
-{
-	const UWorld* World = GetWorld();
-	if (!World)
-	{
-		return false;
-	}
-
-	// UI audio must continue to debounce correctly while the game is paused.
-	const float Now = World->GetRealTimeSeconds();
-	float* LastTime = nullptr;
-	switch (Kind)
-	{
-	case EFlickGeneratedSoundKind::Impact:
-		LastTime = &LastImpactTime;
-		break;
-	case EFlickGeneratedSoundKind::RimImpact:
-		LastTime = &LastRimImpactTime;
-		break;
-	case EFlickGeneratedSoundKind::UiNavigate:
-	case EFlickGeneratedSoundKind::UiConfirm:
-		LastTime = &LastUiTime;
-		break;
-	default:
-		return true;
-	}
-	if (Now - *LastTime < MinimumInterval)
-	{
-		return false;
-	}
-	*LastTime = Now;
-	return true;
 }
 
 float AFlickAudioDirector::GetEffectsVolume() const

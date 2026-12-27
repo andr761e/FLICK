@@ -1,5 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS
-#include "Audio/FlickRadioSynthesis.h"
+#include "Audio/FlickRadioPlaylist.h"
 #include "Audio/FlickMenuRadioComponent.h"
 #include "Audio/FlickAudioDirector.h"
 #include "Audio.h"
@@ -20,21 +20,19 @@
 #include "AudioDeviceManager.h"
 #include "Components/AudioComponent.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFlickRadioSynthesisTest, "FLICK.Audio.RadioSynthesis",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FFlickRadioPlaylistTest, "FLICK.Audio.RadioSynthesis",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FFlickRadioSynthesisTest::RunTest(const FString& Parameters)
+bool FFlickRadioPlaylistTest::RunTest(const FString& Parameters)
 {
 	const bool Export = FParse::Param(FCommandLine::Get(), TEXT("FlickExportSoundReview"));
 	TArray<int16> Previous;
-	for (int32 Track = 0; Track < FlickRadioSynthesis::TrackCount; ++Track)
+	for (int32 Track = 0; Track < FlickRadioPlaylist::TrackCount; ++Track)
 	{
-		const float Duration = FlickRadioSynthesis::GetDuration(Track);
-		TestTrue(TEXT("Tracks have a full arranged duration"), Duration > 40 && Duration < 70);
-		const TArray<int16> Samples = FlickRadioSynthesis::Render(Track, Export ? 0 : 12.0f);
-		TestEqual(TEXT("Stereo sample count"), Samples.Num(), FMath::RoundToInt((Export ? Duration : 12.0f) * FlickRadioSynthesis::SampleRate) * 2);
+		const float Duration = FlickRadioPlaylist::GetDuration(Track);
+		TestTrue(TEXT("Tracks have a full arranged duration"), Duration == 180);
+		const TArray<int16> Samples = FlickRadioPlaylist::Load(Track, Export ? 0 : 12.0f);
+		TestEqual(TEXT("Stereo sample count"), Samples.Num(), FMath::RoundToInt((Export ? Duration : 12.0f) * FlickRadioPlaylist::SampleRate) * 2);
 		if (Samples.IsEmpty()) return false;
-		TestEqual(TEXT("Silent onset"), Samples[0], int16(0));
-		TestEqual(TEXT("Silent end"), Samples.Last(), int16(0));
 		int32 Peak = 0;
 		double Energy = 0;
 		int32 DifferentStereoFrames = 0;
@@ -48,19 +46,19 @@ bool FFlickRadioSynthesisTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Stereo width"), DifferentStereoFrames > Samples.Num() / 4);
 		TestTrue(TEXT("Different arrangements"), Samples != Previous);
 		Previous = Samples;
-		TestTrue(TEXT("Deterministic music independent of physics RNG"), FlickRadioSynthesis::Render(Track, 1.0f) == FlickRadioSynthesis::Render(Track, 1.0f));
+		TestTrue(TEXT("Deterministic music independent of physics RNG"), FlickRadioPlaylist::Load(Track, 1.0f) == FlickRadioPlaylist::Load(Track, 1.0f));
 		if (Export)
 		{
 			const FString Directory = FPaths::ProjectSavedDir() / TEXT("AudioReview");
 			IFileManager::Get().MakeDirectory(*Directory, true);
 			TArray<uint8> Wave;
-			SerializeWaveFile(Wave, reinterpret_cast<const uint8*>(Samples.GetData()), Samples.Num() * sizeof(int16), 2, FlickRadioSynthesis::SampleRate);
-			TestTrue(TEXT("Music review WAV saved"), FFileHelper::SaveArrayToFile(Wave, *(Directory / (FString(FlickRadioSynthesis::GetTitle(Track)) + TEXT(".wav")))));
+			SerializeWaveFile(Wave, reinterpret_cast<const uint8*>(Samples.GetData()), Samples.Num() * sizeof(int16), 2, FlickRadioPlaylist::SampleRate);
+			TestTrue(TEXT("Music review WAV saved"), FFileHelper::SaveArrayToFile(Wave, *(Directory / (FString(FlickRadioPlaylist::GetTitle(Track)) + TEXT(".wav")))));
 		}
 	}
-	TestTrue(TEXT("Invalid track rejected"), FlickRadioSynthesis::Render(-1).IsEmpty());
-	TestTrue(TEXT("Out-of-range track rejected"), FlickRadioSynthesis::Render(3).IsEmpty());
-	TestTrue(TEXT("Invalid preview duration rejected"), FlickRadioSynthesis::Render(0, -1).IsEmpty());
+	TestTrue(TEXT("Invalid track rejected"), FlickRadioPlaylist::Load(-1).IsEmpty());
+	TestTrue(TEXT("Out-of-range track rejected"), FlickRadioPlaylist::Load(4).IsEmpty());
+	TestTrue(TEXT("Invalid preview duration rejected"), FlickRadioPlaylist::Load(0, -1).IsEmpty());
 	return true;
 }
 
@@ -85,7 +83,7 @@ bool FFlickRadioContextTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Winning showcase does not overlap menu music"), Radio->IsMenuContext());
 	const FString First = Radio->GetTrackTitle();
 	Radio->Skip(-1);
-	TestEqual(TEXT("Previous wraps"), Radio->GetTrackTitle(), FString(FlickRadioSynthesis::GetTitle(2)));
+	TestEqual(TEXT("Previous wraps"), Radio->GetTrackTitle(), FString(FlickRadioPlaylist::GetTitle(3)));
 	Radio->Skip(1);
 	TestEqual(TEXT("Next wraps"), Radio->GetTrackTitle(), First);
 	const AFlickAudioDirector* Director = World->SpawnActor<AFlickAudioDirector>();
@@ -108,14 +106,14 @@ bool FFlickRadioResumeTest::RunTest(const FString& Parameters)
 	auto* Controller = World->SpawnActor<AFlickPlayerController>();
 	auto* Radio = Controller->GetMenuRadio();
 	TArray<int16> Samples;
-	Samples.Init(1000, FlickRadioSynthesis::SampleRate * 2 * 30);
+	Samples.Init(1000, FlickRadioPlaylist::SampleRate * 2 * 30);
 	for (const float Position : {0.0f, 4.25f, 13.5f, 28.0f})
 	{
 		Radio->PlayedSeconds = Position;
 		Radio->StartTrack(Samples);
 		TestEqual(TEXT("Resume retains song position"), Radio->PlayedSeconds, Position);
 		TestEqual(TEXT("Resumed voice lasts only remaining song"), Radio->Source->Duration, 30.0f - Position);
-		const int32 RemainingBytes = FMath::RoundToInt((30.0f - Position) * FlickRadioSynthesis::SampleRate) * 2 * sizeof(int16);
+		const int32 RemainingBytes = FMath::RoundToInt((FMath::Min(3.0f, 30.0f - Position)) * FlickRadioPlaylist::SampleRate) * 2 * sizeof(int16);
 		TestEqual(TEXT("Only unplayed stereo PCM is queued"), Radio->Source->GetAvailableAudioByteCount(), RemainingBytes);
 		Radio->SuspendPlayback();
 		TestNull(TEXT("Match suspension discards the old procedural source"), Radio->Source.Get());

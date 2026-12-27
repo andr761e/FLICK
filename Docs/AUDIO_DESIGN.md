@@ -1,7 +1,8 @@
 # FLICK sound palette
 
-All nine existing cues use code-generated 48 kHz mono PCM. The palette combines
-short tactile transients, damped resonances and a shared melodic vocabulary.
+See [Sound and menu radio](Audio.md) for current gameplay cues, mix controls
+and the 68 selected Sound Lab recordings. The notes below describe the
+original procedural palette, including fallback sounds.
 
 - Navigate: quiet, short mechanical tick.
 - Confirm: two overlapping plucks rising by a fifth.

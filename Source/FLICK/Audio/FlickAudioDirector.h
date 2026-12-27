@@ -9,6 +9,9 @@
 class USoundWaveProcedural;
 class USoundAttenuation;
 class UAudioComponent;
+class AFlickPiece;
+
+enum class EFlickMenuCue : uint8 { Select, Equip, Promotion, Challenge };
 
 // Replicate the small sound description, never generated PCM or gameplay state.
 USTRUCT()
@@ -44,25 +47,27 @@ class FLICK_API AFlickAudioDirector : public AActor
 
 public:
 	AFlickAudioDirector();
+	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 	void PlayUi(bool bConfirm);
 	void PlayLaunch(EFlickPieceArchetype Archetype, float Power, const FVector& Location);
-	void PlayImpact(
-		float Strength,
-		float CombinedMassKg,
-		EFlickPieceArchetype FirstArchetype,
-		EFlickPieceArchetype SecondArchetype,
-		const FVector& Location);
-	void PlayRimImpact(float Strength, float MassKg, EFlickPieceArchetype Archetype, const FVector& Location);
+	static AFlickAudioDirector* Find(UWorld* World);
+	static void Menu(UWorld* World, EFlickMenuCue Cue);
+	void PlayContact(const AFlickPiece& A, const AFlickPiece* B, float Impulse, const FVector& Location, bool bBob, bool bDivider);
+	void Trail(AFlickPiece* Piece, int32 Style, float Speed, float Lifetime);
+	void Arrival(int32 Style, const FVector& Location, float SecondsRemaining);
+	void Knockout(int32 Style, const FVector& Location, float Strength, bool bRelease);
+	UAudioComponent* Divider(const FVector& Location, bool bRising, float TravelTime);
 	void PlayRingOut(const FVector& Location);
 	void PlayTurn(EFlickTeam Team);
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	void NotifyMatchFound();
 	void PlayRoundResult(EFlickTeam Winner, bool bDraw, bool bSeriesComplete);
 	void PlayReplayMusic(float Duration, EFlickTeam WinningTeam);
 	void StopReplayMusic();
 	void PlaySwitch(const FVector& Location);
-	void PlayDivider(const FVector& Location);
 	void PlayPocket(const FVector& Location);
 	// Local-only: team ping audio must never leak to opponents or spectators.
 	void PlayLocalNotification(bool bOwnTurn);
@@ -70,7 +75,33 @@ public:
 private:
 #if WITH_DEV_AUTOMATION_TESTS
 	friend class FFlickAudioLifecycleTest;
+	friend class FFlickSoundIntegrationTest;
 #endif
+	struct FWake
+	{
+		TWeakObjectPtr<AFlickPiece> Piece;
+		TWeakObjectPtr<UAudioComponent> Voice;
+		float Speed = 0, Release = 0, LastMotion = 0;
+		int32 Sample = 0;
+	};
+	// Also carried by the initial actor snapshot of the last joining player.
+	UPROPERTY(ReplicatedUsing=OnRep_MatchFound)
+	float MatchFoundAt = -1.f;
+	UFUNCTION()
+	void OnRep_MatchFound();
+
+	TArray<FWake> Wakes;
+	void UpdateWakes();
+	bool SuppressWorldAudio() const;
+	TMap<int32, float> RecentEvents;
+	bool Admit(int32 Id, float Interval);
+	UAudioComponent* Sample(int32 Id, float Gain, float Pitch, const FVector* Position, bool bInterface = false);
+	UAudioComponent* SpawnVoice(USoundWaveProcedural* Sound, float Gain, float Pitch, const FVector* Position);
+	USoundWaveProcedural* PcmVoice(TConstArrayView<int16> Samples);
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastContact(uint16 First, uint16 Second, float Strength, float Pitch, FVector_NetQuantize Location);
+	UFUNCTION(NetMulticast, Reliable)
+	void MulticastVictory(EFlickTeam Winner);
 	void TrackVoice(UAudioComponent* Component, float Duration, float Pitch, bool bPauseWithGame);
 	void UpdateVoices(double Now, bool bPaused);
 	UFUNCTION(NetMulticast, Unreliable)
@@ -97,7 +128,6 @@ private:
 		const FVector* Location = nullptr,
 		float Timbre = 0.5f,
 		float Intensity = 1.0f);
-	bool CanPlay(EFlickGeneratedSoundKind Kind, float MinimumInterval);
 	float GetArchetypeTimbre(EFlickPieceArchetype Archetype) const;
 	float GetEffectsVolume() const;
 	float GetInterfaceVolume() const;
@@ -117,9 +147,9 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<USoundWaveProcedural> ReplayMusicSound;
 
+	float LastImpactStrength = 0, LastRimStrength = 0;
 	float LastImpactTime = -100.0f;
 	float LastRimImpactTime = -100.0f;
-	float LastUiTime = -100.0f;
 	int32 SoundSeed = 173;
 	bool bReplayMusicActive = false;
 };

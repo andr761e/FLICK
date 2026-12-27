@@ -793,6 +793,8 @@ void AFlickGameMode::TryStartNetworkMatch()
 	if (bMatchmakingRequested && !bMatchmakingLobbyLocked)
 	{
 		bMatchmakingLobbyLocked = true;
+		// Everyone hears the confirmation in the same lobby, after travel.
+		if (AudioDirector) AudioDirector->NotifyMatchFound();
 		FrontendScreen = EFlickFrontendScreen::NetworkLobby;
 		SetCameraForFrontend();
 		MatchFoundConfirmationElapsed = 0.0f;

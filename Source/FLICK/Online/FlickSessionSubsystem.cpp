@@ -1,6 +1,4 @@
 #include "Online/FlickSessionSubsystem.h"
-#include "Audio/FlickAudioDirector.h"
-#include "EngineUtils.h"
 
 #include "Online/FlickMatchmakingCoordinatorSubsystem.h"
 #include "Online/FlickPartySubsystem.h"
@@ -1145,12 +1143,6 @@ bool UFlickSessionSubsystem::JoinSearchResult(const FOnlineSessionSearchResult& 
 	bMatchmakingActive = ActivePurpose == EFlickSessionPurpose::Matchmaking;
 
 	SetState(EFlickSessionState::Joining, FString::Printf(TEXT("JOINING %s..."), *SearchResult.Session.OwningUserName));
-	if (ActivePurpose == EFlickSessionPurpose::Matchmaking && GetWorld())
-		for (TActorIterator<AFlickAudioDirector> It(GetWorld()); It; ++It)
-		{
-			It->PlayLocalNotification(true);
-			break;
-		}
 	if (!Sessions->JoinSession(0, NAME_GameSession, SearchResult))
 	{
 		bMatchmakingActive = false;

@@ -1,4 +1,6 @@
 #include "Arena/FlickTestArena.h"
+#include "Audio/FlickAudioDirector.h"
+#include "Components/AudioComponent.h"
 #include "Arena/FlickStadiumCrowd.h"
 #include "Engine/StaticMesh.h"
 
@@ -714,6 +716,8 @@ void AFlickTestArena::BeginReplayPresentation()
 	}
 	PreReplayRaisedDividerMask = RaisedDividerMask;
 	bReplayPresentationActive = true;
+	// The first sample restores the opening board without mechanical travel.
+	for (auto& State : DividerAudio) State.LastLift = -1.f;
 }
 
 void AFlickTestArena::ApplyReplayDividerState(const uint16 DividerMask, const TArray<float>& LiftFractions)
@@ -1442,7 +1446,7 @@ void AFlickTestArena::ApplyMechanismState(const bool bSnap)
 				DotMaterials[Index]->SetScalarParameterValue(TEXT("Emission"), bPending ? 1.8f : 1.1f);
 		}
 	}
-	UpdateDividerTransforms();
+	UpdateDividerTransforms(bSnap);
 }
 
 bool AFlickTestArena::HasMovingDividers() const
@@ -1477,7 +1481,40 @@ void AFlickTestArena::Tick(const float DeltaSeconds)
 	}
 }
 
-void AFlickTestArena::UpdateDividerTransforms()
+// Track the visible lift on each machine, including interpolated client and
+// replay transforms. Layout resets and seeks must never sound like a lock.
+void AFlickTestArena::SyncDividerAudio(int32 Index, float Lift, bool bSnap)
+{
+	auto& State = DividerAudio[Index];
+	const float Previous = State.LastLift;
+	State.LastLift = Lift;
+	bSnap |= Previous < 0.f;
+	// During a shot replay the network mask still describes the lower keyframe
+	// while the visible mesh is already interpolating toward the next one.
+	if (bReplayPresentationActive && !bSnap && Lift == Previous) return;
+	const bool bRising = bReplayPresentationActive ? Lift > Previous : IsDividerRaised(Index);
+	const bool bAtStop = FMath::IsNearlyEqual(Lift, bRising ? 1.f : 0.f);
+	const int8 Direction = bAtStop ? 0 : (bRising ? 1 : -1);
+	if (!bSnap && Direction == State.Direction && (!bAtStop || FMath::IsNearlyEqual(Previous, Lift))) return;
+	if (State.Motor.IsValid()) State.Motor->FadeOut(.008f, 0.f);
+	State.Motor.Reset();
+	State.Direction = bSnap ? 0 : Direction;
+	if (bSnap || !HasActorBegunPlay()) return;
+	if (auto* Audio = AFlickAudioDirector::Find(GetWorld()))
+	{
+		const float Remaining = bRising ? 1.f - Lift : Lift;
+		float Travel = Remaining * (bRising ? DividerRiseDuration : DividerRetractionDuration);
+		if (bReplayPresentationActive && !bAtStop)
+		{
+			const float Rate = FMath::Abs(Lift - Previous) / FMath::Max(GetWorld()->GetDeltaSeconds(), SMALL_NUMBER);
+			if (Rate > KINDA_SMALL_NUMBER) Travel = Remaining / Rate;
+		}
+		auto* Voice = Audio->Divider(GetDividerWorldCenter(Index), bRising, Travel);
+		if (!bAtStop) State.Motor = Voice;
+	}
+}
+
+void AFlickTestArena::UpdateDividerTransforms(bool bSnap)
 {
 	for (int32 Index = 0; Index < GetMechanismCount(); ++Index)
 	{
@@ -1505,5 +1542,6 @@ void AFlickTestArena::UpdateDividerTransforms()
 		DividerCapMeshes[Index]->SetHiddenInGame(!bVisible || bUsingWorkshopAssets);
 		DividerVisualMeshes[Index]->SetVisibility(bVisible && bUsingWorkshopAssets);
 		DividerVisualMeshes[Index]->SetHiddenInGame(!bVisible || !bUsingWorkshopAssets);
+		if (GetNetMode() != NM_DedicatedServer) SyncDividerAudio(Index, Lift, bSnap);
 	}
 }

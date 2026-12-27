@@ -93,6 +93,7 @@ private:
 	int32 Style = 0;
 	FVector BiasDirection = FVector::ZeroVector;
 	float Age = 0.0f;
+	bool bPlayedBurst = false, bPlayedRelease = false;
 	UPROPERTY(ReplicatedUsing = OnRep_ReplayAge)
 	float ReplayAge = -1.0f;
 	UFUNCTION()

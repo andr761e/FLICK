@@ -150,7 +150,6 @@ void AFlickGameMode::TrackTestArenaControlZones(const float DeltaSeconds)
 			if (AudioDirector)
 			{
 				if ((ActivatedSwitches & Bit) != 0) AudioDirector->PlaySwitch(TestArenaActor->GetSwitchWorldCenter(Index));
-				if ((DeployedMechanisms & Bit) != 0) AudioDirector->PlayDivider(TestArenaActor->GetDividerWorldCenter(Index));
 			}
 			if ((DeployedMechanisms & Bit) != 0 && TestArenaActor->IsDividerRaised(Index))
 			{

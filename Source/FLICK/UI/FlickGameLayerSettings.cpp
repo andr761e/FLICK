@@ -1,4 +1,5 @@
 #include "Core/FlickRingSettings.h"
+#include "Audio/FlickSoundMix.h"
 #include "UI/FlickGameLayerPrivate.h"
 #include "Game/FlickGameUserSettings.h"
 #include "UI/FlickSettingsStyle.h"
@@ -470,6 +471,30 @@ TSharedRef<SWidget> SFlickGameLayer::BuildSettings()
 			+ SVerticalBox::Slot().AutoHeight()[FeelSlider]];
 
 
+	using ESound = FlickSoundMix::EGroup;
+	const auto SoundToggle = [this, Checked](ESound Group, const TCHAR* Label)
+	{
+		return MakeToggleRow(Label, TAttribute<ECheckBoxState>::CreateLambda([Group, Checked]() {
+			return Checked(FlickSoundMix::Local().Enabled(Group));
+		}), FOnCheckStateChanged::CreateLambda([Group](ECheckBoxState State) {
+			FlickSoundMix::Local().SetEnabled(Group, State == ECheckBoxState::Checked);
+		}));
+	};
+	const auto CosmeticLevel = [this, SoundToggle](ESound Group, const TCHAR* Label)
+	{
+		return SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1)
+			[SNew(SBox).IsEnabled_Lambda([Group]() { return FlickSoundMix::Local().Enabled(Group); })
+				[MakeSliderRow(Label, TAttribute<float>::CreateLambda([Group]() { return FlickSoundMix::Local().Level(Group); }),
+					FOnFloatValueChanged::CreateLambda([Group](float Value) { FlickSoundMix::Local().SetLevel(Group, Value); }))]]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(22,0,0,0)[SoundToggle(Group, TEXT(""))];
+	};
+	const auto SoundPair = [SoundToggle](ESound Left, const TCHAR* LeftLabel, ESound Right, const TCHAR* RightLabel)
+	{
+		return SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1).Padding(0,0,24,0)[SoundToggle(Left, LeftLabel)]
+			+ SHorizontalBox::Slot().FillWidth(1).Padding(24,0,0,0)[SoundToggle(Right, RightLabel)];
+	};
 	const TSharedRef<SWidget> SettingsContents = SNew(SOverlay)
 + SOverlay::Slot()[SNew(SBox).Visibility_Lambda([this]() { return SelectedSettingsTab == EFlickSettingsTab::GameFeel ? EVisibility::Visible : EVisibility::Collapsed; })[GameFeel]]
 + SOverlay::Slot()
@@ -556,13 +581,29 @@ TSharedRef<SWidget> SFlickGameLayer::BuildSettings()
 		SNew(SFlickAngularBorder).HomeSurface(true).RefinedSurface(true).Visibility_Lambda([this]() { return SelectedSettingsTab == EFlickSettingsTab::Sound ? EVisibility::Visible : EVisibility::Collapsed; }).BackgroundColor(Panel.CopyWithNewOpacity(.78f)).UseAccentForOutline(true).AccentColor(Cyan.CopyWithNewOpacity(.35f)).CutSize(10.0f).Padding(FMargin(24.0f, 18.0f))
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[SectionHeading(TEXT("02"), TEXT("SOUND"), TEXT("Set the balance of the arena and the interface."))]
-			+ SVerticalBox::Slot().AutoHeight()[MakeSliderRow(TEXT("MASTER"), TAttribute<float>::CreateLambda([this]() { const UFlickGameInstance* I = PlayerController.IsValid() ? Cast<UFlickGameInstance>(PlayerController->GetGameInstance()) : nullptr; return GameMode.IsValid() ? GameMode->GetMasterVolume() : I ? I->GetMasterVolume() : 1.0f; }), FOnFloatValueChanged::CreateLambda([this](float Value) { if (GameMode.IsValid()) GameMode->SetMasterVolume(Value); else if (UFlickGameInstance* I = PlayerController.IsValid() ? Cast<UFlickGameInstance>(PlayerController->GetGameInstance()) : nullptr) I->SetMasterVolume(Value); }))]
-			+ SVerticalBox::Slot().AutoHeight()[MakeSliderRow(TEXT("PHYSICS EFFECTS"), TAttribute<float>::CreateLambda([this]() { const UFlickGameInstance* I = PlayerController.IsValid() ? Cast<UFlickGameInstance>(PlayerController->GetGameInstance()) : nullptr; return I ? I->GetEffectsVolume() : 0.85f; }), FOnFloatValueChanged::CreateLambda([this](float Value) { if (UFlickGameInstance* I = PlayerController.IsValid() ? Cast<UFlickGameInstance>(PlayerController->GetGameInstance()) : nullptr) I->SetEffectsVolume(Value); }))]
-			+ SVerticalBox::Slot().AutoHeight()[MakeSliderRow(TEXT("INTERFACE"), TAttribute<float>::CreateLambda([this]() { const UFlickGameInstance* I = PlayerController.IsValid() ? Cast<UFlickGameInstance>(PlayerController->GetGameInstance()) : nullptr; return I ? I->GetInterfaceVolume() : 0.7f; }), FOnFloatValueChanged::CreateLambda([this](float Value) { if (UFlickGameInstance* I = PlayerController.IsValid() ? Cast<UFlickGameInstance>(PlayerController->GetGameInstance()) : nullptr) I->SetInterfaceVolume(Value); }))]
-			+ SVerticalBox::Slot().AutoHeight()[MakeSliderRow(TEXT("MUSIC"), TAttribute<float>::CreateLambda([this]() { const auto* I = PlayerController.IsValid() ? Cast<UFlickGameInstance>(PlayerController->GetGameInstance()) : nullptr; return I ? I->GetMusicVolume() : 0.45f; }), FOnFloatValueChanged::CreateLambda([this](float Value) { if (auto* I = PlayerController.IsValid() ? Cast<UFlickGameInstance>(PlayerController->GetGameInstance()) : nullptr) I->SetMusicVolume(Value); }))]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0, 16, 0, 0)[BuildMenuRadio()]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0, 12, 0, 0)[SNew(STextBlock).Text(FText::FromString(TEXT("Music fades out for matches. Interface volume controls your-turn and team-ping cues. Gameplay effects include switches, dividers and BOB pockets."))).Font(UiFont(11)).ColorAndOpacity(Muted).AutoWrapText(true)]
+			+ SVerticalBox::Slot().AutoHeight()[SectionHeading(TEXT("02"), TEXT("SOUND"), TEXT("Adjust overall volume here. Scroll down for individual sound switches and the radio."))]
+			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(48)[MakeSliderRow(TEXT("MASTER"), TAttribute<float>::CreateLambda([this]() { const UFlickGameInstance* I = PlayerController.IsValid() ? Cast<UFlickGameInstance>(PlayerController->GetGameInstance()) : nullptr; return GameMode.IsValid() ? GameMode->GetMasterVolume() : I ? I->GetMasterVolume() : 1.0f; }), FOnFloatValueChanged::CreateLambda([this](float Value) { if (GameMode.IsValid()) GameMode->SetMasterVolume(Value); else if (UFlickGameInstance* I = PlayerController.IsValid() ? Cast<UFlickGameInstance>(PlayerController->GetGameInstance()) : nullptr) I->SetMasterVolume(Value); }))]]
+			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(48)[MakeSliderRow(TEXT("PHYSICS EFFECTS"), TAttribute<float>::CreateLambda([this]() { const UFlickGameInstance* I = PlayerController.IsValid() ? Cast<UFlickGameInstance>(PlayerController->GetGameInstance()) : nullptr; return I ? I->GetEffectsVolume() : 0.85f; }), FOnFloatValueChanged::CreateLambda([this](float Value) { if (UFlickGameInstance* I = PlayerController.IsValid() ? Cast<UFlickGameInstance>(PlayerController->GetGameInstance()) : nullptr) I->SetEffectsVolume(Value); }))]]
+			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(48)[MakeSliderRow(TEXT("INTERFACE"), TAttribute<float>::CreateLambda([this]() { const UFlickGameInstance* I = PlayerController.IsValid() ? Cast<UFlickGameInstance>(PlayerController->GetGameInstance()) : nullptr; return I ? I->GetInterfaceVolume() : 0.7f; }), FOnFloatValueChanged::CreateLambda([this](float Value) { if (UFlickGameInstance* I = PlayerController.IsValid() ? Cast<UFlickGameInstance>(PlayerController->GetGameInstance()) : nullptr) I->SetInterfaceVolume(Value); }))]]
+			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(48)[MakeSliderRow(TEXT("MUSIC"), TAttribute<float>::CreateLambda([this]() { const auto* I = PlayerController.IsValid() ? Cast<UFlickGameInstance>(PlayerController->GetGameInstance()) : nullptr; return I ? I->GetMusicVolume() : 0.45f; }), FOnFloatValueChanged::CreateLambda([this](float Value) { if (auto* I = PlayerController.IsValid() ? Cast<UFlickGameInstance>(PlayerController->GetGameInstance()) : nullptr) I->SetMusicVolume(Value); }))]]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0,12)[Rule()]
+			+ SVerticalBox::Slot().AutoHeight()[SectionHeading(TEXT(""), TEXT("PUCK EFFECTS"), TEXT("These levels follow Physics Effects. Switch a sound off to mute it and keep your level."))]
+			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(48)[CosmeticLevel(ESound::Trails, TEXT("TRAILS"))]]
+			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(48)[CosmeticLevel(ESound::Spawns, TEXT("SPAWNS"))]]
+			+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(48)[CosmeticLevel(ESound::Knockouts, TEXT("KNOCKOUTS"))]]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0,12)[Rule()]
+			+ SVerticalBox::Slot().AutoHeight()[SectionHeading(TEXT(""), TEXT("ARENA"), TEXT("Keep the sounds you want during play. Ring outs and BOB pockets play separately from cosmetic knockouts."))]
+			+ SVerticalBox::Slot().AutoHeight()[SoundPair(ESound::Launch, TEXT("SHOT RELEASE"), ESound::Contacts, TEXT("PUCK & RIM HITS"))]
+			+ SVerticalBox::Slot().AutoHeight()[SoundPair(ESound::Switches, TEXT("SWITCHES"), ESound::Barriers, TEXT("BARRIERS"))]
+			+ SVerticalBox::Slot().AutoHeight()[SoundPair(ESound::Rails, TEXT("BOB RAILS"), ESound::Pockets, TEXT("BOB POCKETS"))]
+			+ SVerticalBox::Slot().AutoHeight()[SoundPair(ESound::RingOut, TEXT("RING OUTS"), ESound::Results, TEXT("ROUND & MATCH RESULTS"))]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0,12)[Rule()]
+			+ SVerticalBox::Slot().AutoHeight()[SectionHeading(TEXT(""), TEXT("MENUS & ALERTS"), TEXT("Turn changes cue both sides. Your turn plays only when you can act."))]
+			+ SVerticalBox::Slot().AutoHeight()[SoundPair(ESound::Menu, TEXT("MENU CLICKS"), ESound::Equip, TEXT("EQUIP COSMETIC"))]
+			+ SVerticalBox::Slot().AutoHeight()[SoundPair(ESound::MatchFound, TEXT("MATCH FOUND"), ESound::TeamPing, TEXT("TEAM PINGS"))]
+			+ SVerticalBox::Slot().AutoHeight()[SoundPair(ESound::Turns, TEXT("TURN CHANGES"), ESound::OwnTurn, TEXT("YOUR TURN"))]
+			+ SVerticalBox::Slot().AutoHeight()[SoundPair(ESound::Promotion, TEXT("RANK UP"), ESound::Challenge, TEXT("CHALLENGE COMPLETE"))]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0,16,0,0)[BuildMenuRadio()]
 		]
 	]
 	+ SVerticalBox::Slot().FillHeight(1.0f)

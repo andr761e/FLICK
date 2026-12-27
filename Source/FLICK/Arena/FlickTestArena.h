@@ -4,6 +4,7 @@
 #include "FlickTestArena.generated.h"
 
 class AFlickPiece;
+class UAudioComponent;
 class UFlickStadiumCrowd;
 class UTextRenderComponent;
 class UMaterialInterface;
@@ -284,7 +285,15 @@ private:
 	void PopulateActiveLayoutFromLocations();
 	void ApplyTestLayout();
 	void ApplyMechanismState(bool bSnap = true);
-	void UpdateDividerTransforms();
+	void UpdateDividerTransforms(bool bSnap = false);
+	struct FDividerAudio
+	{
+		float LastLift = 0.f;
+		int8 Direction = 0;
+		TWeakObjectPtr<UAudioComponent> Motor;
+	};
+	FDividerAudio DividerAudio[MaxMechanismCount];
+	void SyncDividerAudio(int32 Index, float Lift, bool bSnap);
 	void CreateRuntimeMaterials();
 	bool IsZoneCurrentlyOverlapped(int32 ZoneIndex, const TArray<TObjectPtr<AFlickPiece>>& Pieces) const;
 	FVector2D GetZoneLocalCenter(int32 ZoneIndex) const;

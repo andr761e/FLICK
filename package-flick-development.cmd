@@ -83,6 +83,12 @@ if errorlevel 1 (
     exit /b 1
 )
 
+findstr /I /L /C:"FLICK/Content/Audio/FLICK.sfx" "%PACKAGE_ROOT%\Manifest_UFSFiles_Win64.txt" >nul
+if errorlevel 1 (
+    echo Missing FLICK sound bank in the packaged content manifest.
+    exit /b 1
+)
+
 if /I "%FLICK_SKIP_PACKAGE_STARTUP_TEST%"=="1" goto startup_check_skipped
 echo.
 echo Verifying tutorial films, startup, BOB onboarding and menu actions...

@@ -1,4 +1,6 @@
 #include "Pieces/FlickPiece.h"
+#include "Audio/FlickAudioDirector.h"
+#include "Audio/FlickSoundBank.h"
 #include "Game/FlickAchievementTracker.h"
 #include "Core/FlickPuckPalette.h"
 #include "Core/FlickPuckFinish.h"
@@ -417,6 +419,12 @@ void AFlickPiece::UpdateCosmeticTrail(const float DeltaSeconds)
 	LastTrailPosition = FVector::ZeroVector; TrailSampleElapsed = 0;
 }
 
+AFlickAudioDirector* AFlickPiece::LocalAudio()
+{
+	if (!CachedAudio.IsValid()) CachedAudio = AFlickAudioDirector::Find(GetWorld());
+	return CachedAudio.Get();
+}
+
 void AFlickPiece::UpdateArrivalVisuals()
 {
 	if (!VisualRoot) return;
@@ -425,6 +433,33 @@ void AFlickPiece::UpdateArrivalVisuals()
 		? FMath::Clamp((State->GetServerWorldTimeSeconds() - ArrivalStartServerTime)
 			/ FMath::Max(0.1f, ArrivalDuration), 0.0f, 1.0f)
 		: 1.0f;
+	// Use the very same replicated clock as the vertical animation. Basic Drop
+	// has no separate feedback actor, and late joiners must not replay old drops.
+	if (bArrivalActive && State && GetNetMode() != NM_DedicatedServer)
+	{
+		const float Left = ArrivalStartServerTime + ArrivalDuration - State->GetServerWorldTimeSeconds();
+		if (LastArrivalCueStart != ArrivalStartServerTime)
+		{
+			LastArrivalCueStart = ArrivalStartServerTime;
+			bPlayedGather = false;
+			bPlayedLanding = Left < -.08f;
+		}
+		if (!bPlayedLanding && !IsHidden() && !bEliminated)
+		{
+			if (Left <= 0.f)
+			{
+				bPlayedLanding = true;
+				if (auto* Audio = LocalAudio()) Audio->Arrival(PuckSpawnEffect, GetActorLocation(), 0.f);
+			}
+			else if (!bPlayedGather && PuckSpawnEffect > 0
+				&& Left <= FlickSoundBank::Length(FlickSoundBank::FirstSpawn + PuckSpawnEffect + FlickSoundBank::LeadIn))
+			{
+				bPlayedGather = true;
+				if (Left > .08f)
+					if (auto* Audio = LocalAudio()) Audio->Arrival(PuckSpawnEffect, GetActorLocation(), Left);
+			}
+		}
+	}
 	const float Remaining = 1.0f - Progress;
 	const float Height = 72.0f * Remaining * Remaining;
 	const float ParentZScale = FMath::Max(0.01f, PieceThickness / 100.0f);
@@ -929,15 +964,14 @@ void AFlickPiece::HandleMeshHit(
 		if (ImpactVelocityChange > 1.f)
 			if (auto* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AFlickGameMode>() : nullptr)
 				Mode->GetAchievementTracker()->ArenaContact(this, OtherComponent);
-		if (ImpactVelocityChange < 45.0f || Now - LastArenaImpactNotificationTime < 0.09f)
-		{
-			return;
-		}
-		LastArenaImpactNotificationTime = Now;
+		if (ImpactVelocityChange < 45.0f) return;
+		// A second, harder strike may be audible even during the scoring debounce.
+		const bool bRecordContact = Now - LastArenaImpactNotificationTime >= 0.09f;
+		if (bRecordContact) LastArenaImpactNotificationTime = Now;
 		if (AFlickGameMode* FlickGameMode = GetWorld() ? GetWorld()->GetAuthGameMode<AFlickGameMode>() : nullptr)
 		{
 			const FVector ImpactLocation = Hit.ImpactPoint.IsNearlyZero() ? GetActorLocation() : FVector(Hit.ImpactPoint);
-			FlickGameMode->NotifyArenaImpact(this, OtherComponent, ImpactLocation, ImpactVelocityChange);
+			FlickGameMode->NotifyArenaImpact(this, OtherComponent, ImpactLocation, ImpactVelocityChange, bRecordContact);
 		}
 		return;
 	}
@@ -947,6 +981,17 @@ void AFlickPiece::HandleMeshHit(
 		return;
 	}
 
+	// Both bodies report the same impulse. Use it once before the separate
+	// visual feedback and scoring cooldowns, even for a quiet glancing hit.
+	if (PieceId < OtherPiece->GetPieceId() && NormalImpulse.SizeSquared() > 0.f)
+	{
+		if (auto* Mode = GetWorld()->GetAuthGameMode<AFlickGameMode>(); Mode && Mode->GetAudioDirector())
+		{
+			const FVector Contact = Hit.ImpactPoint.IsNearlyZero()
+				? (GetActorLocation() + OtherPiece->GetActorLocation()) * .5 : FVector(Hit.ImpactPoint);
+			Mode->GetAudioDirector()->PlayContact(*this, OtherPiece, NormalImpulse.Size(), Contact, Mode->IsBobMode(), false);
+		}
+	}
 	const float VelocityChange = NormalImpulse.Size() / FMath::Max(PieceMassKg, 0.1f);
 	if (VelocityChange < 35.0f)
 	{

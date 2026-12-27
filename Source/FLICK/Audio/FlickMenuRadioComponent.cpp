@@ -1,5 +1,5 @@
 #include "Audio/FlickMenuRadioComponent.h"
-#include "Audio/FlickRadioSynthesis.h"
+#include "Audio/FlickRadioPlaylist.h"
 #include "Core/FlickLog.h"
 #include "Async/Async.h"
 #include "Components/AudioComponent.h"
@@ -62,59 +62,67 @@ void UFlickMenuRadioComponent::Skip(int32 Direction)
 	LastVolume = -1;
 	PlayedSeconds = 0;
 	AppliedVolume = 0;
-	Track = (Track + (Direction < 0 ? FlickRadioSynthesis::TrackCount - 1 : 1)) % FlickRadioSynthesis::TrackCount;
+	Track = (Track + (Direction < 0 ? FlickRadioPlaylist::TrackCount - 1 : 1)) % FlickRadioPlaylist::TrackCount;
 }
 
-FString UFlickMenuRadioComponent::GetTrackTitle() const { return FlickRadioSynthesis::GetTitle(Track); }
+FString UFlickMenuRadioComponent::GetTrackTitle() const { return FlickRadioPlaylist::GetTitle(Track); }
 FString UFlickMenuRadioComponent::GetStatus() const
 {
 	const auto* Settings = Cast<UFlickGameInstance>(GetOwner()->GetGameInstance());
 	if (Settings && Settings->IsReplayMusicMutedForStreaming()) return TEXT("MUSIC MUTED / STREAM SAFE");
 	if (!IsEnabled()) return TEXT("PAUSED");
 	if (!Music) return TEXT("TUNING IN...");
-	const int32 Duration = FMath::CeilToInt(FlickRadioSynthesis::GetDuration(Track));
+	const int32 Duration = FMath::CeilToInt(FlickRadioPlaylist::GetDuration(Track));
 	const int32 Elapsed = FMath::Clamp(FMath::FloorToInt(PlayedSeconds), 0, Duration);
 	return FString::Printf(TEXT("%d:%02d / %d:%02d   //   %s"), Elapsed / 60, Elapsed % 60,
-		Duration / 60, Duration % 60, FlickRadioSynthesis::GetStyle(Track));
+		Duration / 60, Duration % 60, FlickRadioPlaylist::GetStyle(Track));
 }
 float UFlickMenuRadioComponent::GetProgress() const
 {
-	return FMath::Clamp(PlayedSeconds / FlickRadioSynthesis::GetDuration(Track), 0.0f, 1.0f);
+	return FMath::Clamp(PlayedSeconds / FlickRadioPlaylist::GetDuration(Track), 0.0f, 1.0f);
 }
 
 void UFlickMenuRadioComponent::RequestTrack()
 {
-	if (PlayedSeconds >= FlickRadioSynthesis::GetDuration(Track)) Skip(1);
+	if (PlayedSeconds >= FlickRadioPlaylist::GetDuration(Track)) Skip(1);
 	if (const TArray<int16>* Samples = Cache.Find(Track)) { StartTrack(*Samples); return; }
 	if (PendingSamples.IsValid()) return;
 	PendingTrack = Track;
-	// No UObject captured: travel/destruction cannot invalidate the rendering job.
-	PendingSamples = Async(EAsyncExecution::ThreadPool, [Index = Track]() { return FlickRadioSynthesis::Render(Index); });
+	// No UObject captured: travel/destruction cannot invalidate the file read.
+	PendingSamples = Async(EAsyncExecution::ThreadPool, [Index = Track]() { return FlickRadioPlaylist::Load(Index); });
 }
 
 void UFlickMenuRadioComponent::StartTrack(const TArray<int16>& Samples)
 {
 	if (Samples.IsEmpty()) return;
-	const int32 StartFrame = FMath::Clamp(FMath::FloorToInt(PlayedSeconds * FlickRadioSynthesis::SampleRate),
+	const int32 StartFrame = FMath::Clamp(FMath::FloorToInt(PlayedSeconds * FlickRadioPlaylist::SampleRate),
 		0, Samples.Num() / 2 - 1);
 	const int32 StartSample = StartFrame * 2;
-	PlayedSeconds = static_cast<float>(StartFrame) / FlickRadioSynthesis::SampleRate;
+	PlayedSeconds = static_cast<float>(StartFrame) / FlickRadioPlaylist::SampleRate;
 	Source = NewObject<USoundWaveProcedural>(this);
-	Source->SetSampleRate(FlickRadioSynthesis::SampleRate);
+	Source->SetSampleRate(FlickRadioPlaylist::SampleRate);
 	Source->NumChannels = 2;
-	Source->Duration = static_cast<float>(Samples.Num() - StartSample) / (2 * FlickRadioSynthesis::SampleRate);
+	Source->Duration = static_cast<float>(Samples.Num() - StartSample) / (2 * FlickRadioPlaylist::SampleRate);
 	Source->SoundGroup = SOUNDGROUP_Music;
 	Source->VirtualizationMode = EVirtualizationMode::PlayWhenSilent;
-	// Procedural waves cannot seek themselves. Requeue only the unplayed PCM,
-	// rather than reviving an old paused voice whose buffer may have drained.
-	Source->QueueAudio(reinterpret_cast<const uint8*>(Samples.GetData() + StartSample),
-		(Samples.Num() - StartSample) * sizeof(int16));
+	NextSample = StartSample;
+	QueueMore(Samples);
 	Music = UGameplayStatics::SpawnSound2D(this, Source, 0.0f, 1.0f, 0.0f, nullptr, false, false);
 	if (Music) UE_LOG(LogFlick, Log, TEXT("MENU_RADIO_STARTED: %s, %.2fs, %d stereo samples"),
-		FlickRadioSynthesis::GetTitle(Track), Source->Duration, Samples.Num());
+		FlickRadioPlaylist::GetTitle(Track), Source->Duration, Samples.Num());
 	LastVolume = -1;
 	bAudible = false;
 	AppliedVolume = 0;
+}
+
+// Keep a small buffer ahead of playback, including during menu transitions.
+void UFlickMenuRadioComponent::QueueMore(const TArray<int16>& Samples)
+{
+	constexpr int32 StereoSecond = 2 * FlickRadioPlaylist::SampleRate;
+	if (NextSample >= Samples.Num() || Source->GetAvailableAudioByteCount() >= 2 * StereoSecond * int32(sizeof(int16))) return;
+	const int32 Count = FMath::Min(Samples.Num() - NextSample, 3 * StereoSecond);
+	Source->QueueAudio(reinterpret_cast<const uint8*>(Samples.GetData() + NextSample), Count * sizeof(int16));
+	NextSample += Count;
 }
 
 void UFlickMenuRadioComponent::SuspendPlayback()
@@ -151,11 +159,18 @@ void UFlickMenuRadioComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 	const bool WantAudio = IsMenuContext() && IsEnabled() && !Settings->IsReplayMusicMutedForStreaming() && Volume > KINDA_SMALL_NUMBER;
 	if (PendingSamples.IsValid() && PendingSamples.IsReady())
 	{
-		Cache.Add(PendingTrack, PendingSamples.Get());
+		TArray<int16> Loaded = PendingSamples.Get();
+		if (PendingTrack == Track)
+		{
+			if (Loaded.IsEmpty()) UE_LOG(LogFlick, Error, TEXT("Missing or invalid radio track: %s"), *GetTrackTitle());
+			Cache.Reset();
+			Cache.Add(Track, MoveTemp(Loaded));
+		}
 		PendingSamples = TFuture<TArray<int16>>();
 	}
 	if (!Music && WantAudio) RequestTrack();
 	if (!Music) return;
+	if (const auto* Samples = Cache.Find(Track)) QueueMore(*Samples);
 	if (WantAudio != bAudible || (WantAudio && !FMath::IsNearlyEqual(Volume, LastVolume)))
 	{
 		FadeStartedAt = Now;
@@ -173,7 +188,7 @@ void UFlickMenuRadioComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 	if (!WantAudio && Now >= PauseAt) { SuspendPlayback(); return; }
 	if (WantAudio)
 	{
-		if (PlayedSeconds >= FlickRadioSynthesis::GetDuration(Track)) Skip(1);
+		if (PlayedSeconds >= FlickRadioPlaylist::GetDuration(Track)) Skip(1);
 	}
 }
 

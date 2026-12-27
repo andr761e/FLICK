@@ -1,4 +1,5 @@
 #include "UI/FlickGameLayerPrivate.h"
+#include "Audio/FlickAudioDirector.h"
 #include "UI/FlickCosmeticWidgets.h"
 #include "UI/FlickLockerWidgets.h"
 #include "UI/FlickLoadingScreen.h"
@@ -57,13 +58,14 @@ void SFlickGameLayer::EquipCollection()
 	}
 	GConfig->Flush(false, GGameUserSettingsIni);
 	if (PlayerController.IsValid()) PlayerController->SubmitLocalPuckSkins();
-	if (GameMode.IsValid()) GameMode->PlayMenuSound(false);
+	if (PlayerController.IsValid()) AFlickAudioDirector::Menu(PlayerController->GetWorld(), EFlickMenuCue::Equip);
 	ShowMenuNotice(Name + TEXT("   /   COLLECTION EQUIPPED"));
 }
 
 void SFlickGameLayer::EquipLockerItem(const int32 Category, const int32 Index)
 {
 	if (Category < 0 || Category >= FlickCosmeticCatalog::CategoryCount || !FlickCosmeticCatalog::GetItems(Category).IsValidIndex(Index)) return;
+	const bool bChanged = GetSelectedCosmeticIndex(Category) != Index;
 	PendingCollection = INDEX_NONE;
 	if (Category == 0) SelectedBannerStyle = Index;
 	else if (Category == 1) SelectedBannerTag = Index;
@@ -75,6 +77,8 @@ void SFlickGameLayer::EquipLockerItem(const int32 Category, const int32 Index)
 	GConfig->Flush(false, GGameUserSettingsIni);
 	if (FlickCosmeticCatalog::IsPuckCategory(Category) && PlayerController.IsValid()) PlayerController->SubmitLocalPuckSkins();
 	if (FlickCosmeticCatalog::IsEffectCategory(Category) && PlayerController.IsValid()) PlayerController->SubmitLocalPuckEffects();
+	if (PlayerController.IsValid())
+		AFlickAudioDirector::Menu(PlayerController->GetWorld(), bChanged ? EFlickMenuCue::Equip : EFlickMenuCue::Select);
 	if (GameMode.IsValid() && SelectedProfileTab == EFlickProfileTab::Customization) GameMode->SetLockerPreview(Category);
 }
 

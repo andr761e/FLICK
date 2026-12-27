@@ -923,15 +923,6 @@ void AFlickGameMode::NotifyPieceImpact(
 	++ResolutionImpactCount;
 	AddCameraFeedback(FMath::Lerp(0.055f, 0.24f, Strength));
 	AddControllerFeedback(FMath::Lerp(0.1f, 0.72f, Strength), FMath::Lerp(0.055f, 0.16f, Strength));
-	if (AudioDirector)
-	{
-		AudioDirector->PlayImpact(
-			Strength,
-			Piece->PieceMassKg + OtherPiece->PieceMassKg,
-			Piece->GetArchetype(),
-			OtherPiece->GetArchetype(),
-			ImpactLocation);
-	}
 
 	if (Strength >= 0.78f && Now - LastStrongImpactEventTime > 0.45f)
 	{
@@ -944,35 +935,28 @@ void AFlickGameMode::NotifyArenaImpact(
 	AFlickPiece* Piece,
 	UPrimitiveComponent* OtherComponent,
 	const FVector& ImpactLocation,
-	const float ImpactVelocityChange)
+	const float ImpactVelocityChange,
+	const bool bRecordContact)
 {
 	if (!Piece || ImpactVelocityChange < 45.0f)
 	{
 		return;
 	}
-	if (bTestArenaMode && TestArenaActor && OtherComponent)
+	int32 DividerIndex = INDEX_NONE;
+	const bool bDivider = bTestArenaMode && TestArenaActor && OtherComponent
+		&& TestArenaActor->FindDividerIndex(OtherComponent, DividerIndex);
+	if (AudioDirector)
+		AudioDirector->PlayContact(*Piece, nullptr, ImpactVelocityChange * Piece->PieceMassKg,
+			ImpactLocation, IsBobMode(), bDivider);
+	if (bRecordContact && bDivider)
 	{
-		int32 DividerIndex = INDEX_NONE;
-		if (TestArenaActor->FindDividerIndex(OtherComponent, DividerIndex))
+		ResolutionDividerContactPieceIds.Add(Piece->GetPieceId());
+		const uint16 DividerBit = static_cast<uint16>(1 << DividerIndex);
+		if ((ResolutionNewlyRaisedDividerMask & DividerBit) != 0)
 		{
-			ResolutionDividerContactPieceIds.Add(Piece->GetPieceId());
-			const uint16 DividerBit = static_cast<uint16>(1 << DividerIndex);
-			if ((ResolutionNewlyRaisedDividerMask & DividerBit) != 0)
-			{
-				ResolutionNewDividerContactPieceIds.Add(Piece->GetPieceId());
-			}
+			ResolutionNewDividerContactPieceIds.Add(Piece->GetPieceId());
 		}
 	}
-	if (!AudioDirector)
-	{
-		return;
-	}
-	const float Strength = FMath::Clamp((ImpactVelocityChange - 45.0f) / 720.0f, 0.05f, 1.0f);
-	AudioDirector->PlayRimImpact(
-		Strength,
-		Piece->PieceMassKg,
-		Piece->GetArchetype(),
-		ImpactLocation);
 }
 
 void AFlickGameMode::NotifyPieceSelected(const AFlickPiece* Piece) const
