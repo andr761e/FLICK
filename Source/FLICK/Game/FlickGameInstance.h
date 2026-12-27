@@ -39,6 +39,10 @@ struct FFlickProfileMatchRecord
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "FLICK|Profile")
 	int32 Shots = 0;
+
+	// Historical appearance, independent of subsequent locker changes.
+	EFlickPieceArchetype PortraitType = EFlickPieceArchetype::Standard;
+	int32 PortraitSkin = INDEX_NONE;
 };
 
 USTRUCT(BlueprintType)
@@ -159,7 +163,9 @@ public:
 		EFlickMatchVariant Variant,
 		int32 PlayersPerTeam,
 		bool bRanked,
-		bool bMatchmade);
+		bool bMatchmade,
+		EFlickPieceArchetype PortraitType,
+		int32 PortraitSkin);
 	void SaveFrontendSettings() const;
 
 private:

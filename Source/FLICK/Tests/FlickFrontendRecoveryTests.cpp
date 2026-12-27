@@ -60,6 +60,19 @@ bool FFlickFrontendRecoveryTest::RunTest(const FString& Parameters)
 		}
 		Mode->UpdateLockerPreview(3.f);
 		if (!Mode->Pieces.IsEmpty()) CheckPreview(Mode->Pieces[0]);
+		const TArray<int32> SavedEffects = FlickCosmeticCatalog::LoadPuckEffects();
+		for (int32 Slot = 0; Slot < 3; ++Slot)
+		{
+			const int32 Category = FlickCosmeticCatalog::TrailCategory + Slot;
+			const int32 Temporary = SavedEffects[Slot] == 4 ? 5 : 4;
+			Mode->SetLockerPreview(Category, Temporary);
+			Mode->UpdateLockerPreview(3.f);
+			if (!TestEqual(TEXT("One live effect preview"), Mode->Pieces.Num(), 1)) continue;
+			TestEqual(TEXT("Hover survives the preview cycle"), Mode->Pieces[0]->GetPuckEffect(Slot), Temporary);
+			TestTrue(TEXT("Hover leaves saved effects alone"), FlickCosmeticCatalog::LoadPuckEffects() == SavedEffects);
+			Mode->SetLockerPreview(Category);
+			TestEqual(TEXT("Leaving restores equipped effect"), Mode->Pieces[0]->GetPuckEffect(Slot), SavedEffects[Slot]);
+		}
 	}
 	Mode->ReturnToMainMenu();
 	Mode->UpdateMainMenuPresentation();

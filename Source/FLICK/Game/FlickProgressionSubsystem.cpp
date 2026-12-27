@@ -62,6 +62,16 @@ void UFlickProgressionSubsystem::SelectAccount()
  {
   FFlickCareerEvent Base; Base.Kind=2;Base.Id=TEXT("PreviewHistory");Base.BonusXP=10500;Add(Base);
   for(int32 I=0;I<24;++I) { FFlickCareerEvent E;E.Id=FString::Printf(TEXT("Preview-%d"),I);E.bEligible=true;E.Playlist=I%3;E.Format=I%4;E.Seconds=300+I*8;E.Shots=8;E.bWon=I%3!=0;E.Points=400;E.Knockouts=E.Format==3?0:3;E.Pockets=E.Format==3?5:0;E.Accolades.Init(0,FlickAccoladeCount);E.Accolades[I%FlickAccoladeCount]=1;FlickProgression::RewardMatch(E);Add(E); }
+  if (FParse::Param(FCommandLine::Get(),TEXT("FlickLevelPreview")))
+  {
+   const auto Level=FlickProgression::Level(GetXP());
+   FFlickCareerEvent Seed;
+   Seed.Kind=2; Seed.Id=TEXT("PreviewLevel");
+   // Place the isolated preview 250 XP below the next threshold.
+   Seed.BonusXP=Level.Required-Level.Progress-250;
+   if(Seed.BonusXP<0) Seed.BonusXP+=FMath::Min(3000,Level.Required+100);
+   Add(Seed);
+  }
   AwardStartXP=GetXP(); FFlickCareerEvent E;E.Id=TEXT("post-match-preview");E.bEligible=true;E.Seconds=420;E.Shots=10;E.bWon=true;FlickProgression::RewardMatch(E);Add(E);LastAward=E;LastAwardAt=FPlatformTime::Seconds();
  }
 #endif

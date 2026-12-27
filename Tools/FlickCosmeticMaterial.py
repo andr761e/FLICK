@@ -1,6 +1,6 @@
 """Shared authoring for the three FX shaders, soft atmosphere and solid facets.
 
-Uses existing asset paths. No imported textures or runtime Python dependency.
+Uses the masks from Bake-FlickEffectFields.py. No runtime Python dependency.
 """
 from pathlib import Path
 import unreal as u
@@ -39,12 +39,23 @@ def build(path, atmosphere=False):
     mask = node(u.MaterialExpressionCustom)
     mask.set_editor_property('output_type', u.CustomMaterialOutputType.CMOT_FLOAT4)
     inputs = []
-    for name in ['UV', 'Shape', 'FlowTime']:
+    wave = not atmosphere and '/Trails/' not in path
+    fields = ['FlowField'] + (['WaveAtlas'] if wave else [])
+    for name in ['UV', 'Shape', 'FlowTime'] + fields:
         entry = u.CustomInput()
         entry.set_editor_property('input_name', name)
         inputs.append(entry)
     mask.set_editor_property('inputs', inputs)
-    mask.set_editor_property('code', (Path(__file__).parent / 'Shaders/FlickCosmeticMasks.hlsl').read_text())
+    code = (Path(__file__).parent / 'Shaders/FlickCosmeticMasks.hlsl').read_text()
+    if wave:
+        code = (Path(__file__).parent / 'Shaders/FlickWave.hlsl').read_text() + '\n' + code
+    mask.set_editor_property('code', code)
+    for field in fields:
+        tex = node(u.MaterialExpressionTextureObject)
+        name = 'T_FlickFlow' if field == 'FlowField' else 'T_FlickWave'
+        tex.set_editor_property('texture', u.load_asset('/Game/Cosmetics/Trails/' + name))
+        tex.set_editor_property('sampler_type', u.MaterialSamplerType.SAMPLERTYPE_MASKS)
+        wire(tex, mask, field)
     for source, name in [(uv, 'UV'), (shape, 'Shape'), (age, 'FlowTime')]:
         wire(source, mask, name)
     shade = node(u.MaterialExpressionComponentMask)

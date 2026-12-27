@@ -3,29 +3,21 @@
 float2 p = UV * 2.0 - 1.0;
 float t = FlowTime;
 float mask = 0., light = 1.;
-// Smooth, advected value noise. Explicit octaves keep cost bounded on every tier.
-float2 q = p * 3.2 + float2(t * .31, -t * .82);
-float n = 0.;
-if (Shape >= 5.5 && Shape < 8.5) {
-    float amplitude = .57;
-    [unroll] for (int octave = 0; octave < 3; ++octave) {
-        float2 cell = floor(q), f = frac(q); f = f*f*(3.-2.*f);
-        float4 h = frac(sin(float4(dot(cell,float2(127.1,311.7)),
-            dot(cell+float2(1,0),float2(127.1,311.7)),
-            dot(cell+float2(0,1),float2(127.1,311.7)),
-            dot(cell+1.,float2(127.1,311.7)))) * 43758.5453);
-        n += lerp(lerp(h.x,h.y,f.x),lerp(h.z,h.w,f.x),f.y)*amplitude;
-        q = float2(q.x*.8-q.y*.6,q.x*.6+q.y*.8)*2.13 + 7.1;
-        amplitude *= .48;
-    }
+// A single filtered, wrapping field replaces three octaves of per-pixel noise.
+float3 flow = 0.;
+if (Shape < .5 || (Shape >= 5.5 && Shape < 8.5)) {
+    float2 fieldUV = Shape < 6.5 ? float2(UV.x - t*.43,UV.y) : UV*.66+float2(t*.06,-t*.31);
+    flow = Texture2DSample(FlowField,FlowFieldSampler,fieldUV).rgb;
 }
+float n = flow.r;
 float aa = max(fwidth(p.x)+fwidth(p.y), .006);
 if (Shape < .5) {
     float y = abs(p.y);
     float core = exp2(-y*y*85.);
     float sheath = exp2(-y*y*13.);
     mask = saturate(core*.72 + sheath*.23 + exp2(-y*y*3.)*.045);
-    light = .55 + core*.9;
+    mask += flow.g*.19*sheath + flow.b*.075;
+    light = .51 + core*.9 + .18*flow.g;
 } else if (Shape < 1.5) {
     float r2 = dot(p,p);
     mask = exp2(-r2*7.) * (1.-smoothstep(.65,1.,sqrt(r2)));
@@ -56,8 +48,8 @@ if (Shape < .5) {
 } else if (Shape < 6.5) {
     float warp = sin(UV.x*19.-t*3.2)*.12 + (n-.48)*.58;
     float y = abs(p.y+warp);
-    float fibres = pow(saturate(.5+.5*sin(UV.x*53.+n*13.-t*5.)),5.);
-    mask = pow(saturate(1.-y),2.)*smoothstep(.16,.65,n)*(.22+.78*fibres);
+    float fibres = saturate(flow.g*.9+flow.b*.34);
+    mask = pow(saturate(1.-y),2.)*smoothstep(.16,.65,n)*(.32+.68*fibres) + flow.g*.18*exp2(-y*y*3.);
     light = .38 + fibres*.85 + exp2(-y*y*28.)*.28;
 } else if (Shape < 7.5) {
     float h = saturate(1.-UV.y);

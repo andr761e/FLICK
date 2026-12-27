@@ -562,6 +562,9 @@ void AFlickPlayerController::UpdateCareerStatsTracking(const AFlickGameState* Fl
 
 	const bool bWon = !FlickGameState->bDraw
 		&& FlickGameState->WinnerTeam == LocalPlayerState->GetTeam();
+	const auto& Lineup = LocalPlayerState->GetNetworkSelectedLineup();
+	const bool bBob = FlickGameState->ActiveMatchVariant == EFlickMatchVariant::Bob;
+	const auto PortraitType = bBob || Lineup.IsEmpty() ? EFlickPieceArchetype::Standard : Lineup[0];
 	FlickGameInstance->RecordCompletedMatch(
 		MatchStats->Score,
 		MatchStats->Knockouts,
@@ -573,7 +576,9 @@ void AFlickPlayerController::UpdateCareerStatsTracking(const AFlickGameState* Fl
 		FlickGameState->ActiveMatchVariant,
 		FlickGameState->PlayersPerTeam,
 		FlickGameState->bRankedMatch,
-		FlickGameState->bMatchmakingLobby);
+		FlickGameState->bMatchmakingLobby,
+		PortraitType,
+		bBob || !Lineup.IsEmpty() ? LocalPlayerState->GetPuckSkin(PortraitType) : INDEX_NONE);
 	bCareerStatsRecordedForCurrentSeries = true;
 }
 

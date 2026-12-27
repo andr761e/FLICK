@@ -96,7 +96,7 @@ namespace FlickLoadingScreen
 		// brush and resolved text, with no callbacks into the game or file system.
 		auto Art = Read(Index, false);
 		if (!Art && Index != 0) Art = Read(0, false);
-		const FLinearColor Cyan(.005f,.84f,1.f);
+		const FLinearColor TravelCyan(.005f,.84f,1.f);
 		const FSlateBrush* White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
 		FSlateFontInfo Label = FCoreStyle::GetDefaultFontStyle("Bold", 11);
 		Label.LetterSpacing = 170;
@@ -108,11 +108,11 @@ namespace FlickLoadingScreen
 			+ SOverlay::Slot().VAlign(VAlign_Bottom).Padding(48,0,48,38)
 			[SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth().Padding(0,1,18,1)
-				[SNew(SBox).WidthOverride(4)[SNew(SBorder).BorderImage(White).BorderBackgroundColor(Cyan)]]
+				[SNew(SBox).WidthOverride(4)[SNew(SBorder).BorderImage(White).BorderBackgroundColor(TravelCyan)]]
 				+ SHorizontalBox::Slot().FillWidth(1)
 				[SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()
-					[SNew(STextBlock).Text(FText::FromString(TEXT("FLICK  //  KNOCKOUT"))).Font(Label).ColorAndOpacity(Cyan)]
+					[SNew(STextBlock).Text(FText::FromString(TEXT("FLICK  //  KNOCKOUT"))).Font(Label).ColorAndOpacity(TravelCyan)]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0,3,0,5)
 					[SNew(STextBlock).Text(Status).Font(FCoreStyle::GetDefaultFontStyle("Bold",26)).ColorAndOpacity(FLinearColor::White)]
 					+ SVerticalBox::Slot().AutoHeight()

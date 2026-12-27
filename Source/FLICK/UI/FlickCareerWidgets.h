@@ -17,6 +17,16 @@ namespace FlickCareerUI
    const int64 Total=S->GetXP();
    if(!bAnimate || S->GetLastAward().XP()<=0) return Total;
    if(Age()>6.) return Total;
+   const auto Start=FlickProgression::Level(S->GetAwardStartXP());
+   const auto End=FlickProgression::Level(Total);
+   if(End.Number>Start.Number)
+   {
+    const double AgeSeconds=Age();
+    const double P=FMath::Clamp(AgeSeconds<1.65?(AgeSeconds-.25)/1.4:(AgeSeconds-1.73)/.75,0.,1.);
+    const double Ease=P*P*(3.-2.*P);
+    if(AgeSeconds<1.65) return S->GetAwardStartXP()+int64((Start.Required-Start.Progress-1)*Ease);
+    return Total-End.Progress+int64(End.Progress*Ease);
+   }
    const double T=FMath::Clamp((Age()-.25)/2.5,0.,1.);
    return S->GetAwardStartXP()+int64(S->GetLastAward().XP()*(T*T*(3.-2.*T)));
   };

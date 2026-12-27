@@ -153,8 +153,8 @@ void AFlickPiece::UpdateCollectionTrail(const float DeltaSeconds)
 	// Every lane shares the sampled path and camera-facing basis.
 	struct FPathPoint
 	{
-		FVector Side, RibbonSide;
-		float Age, Life, Cap, Birth, RootLife, Fade;
+		FVector Tangent, Side, RibbonSide;
+		float Age, Life, Cap, Birth, RootLife, Fade, Drive, Surge;
 	};
 	const FVector CameraNormal = FVector::CrossProduct(CameraRight, CameraUp);
 	TArray<FPathPoint, TInlineAllocator<MaxSamples>> Path;
@@ -162,7 +162,14 @@ void AFlickPiece::UpdateCollectionTrail(const float DeltaSeconds)
 	for (int32 I = 0; I < Count; ++I)
 	{
 		auto& Point = Path[I];
-		const FVector Tangent = (TrailPoints[FMath::Max(0, I-1)] - TrailPoints[FMath::Min(Count-1, I+1)]).GetSafeNormal2D();
+		// Measure speed where this part of the wake was laid down. A hit or
+		// a stop should never change the width of the whole trail at once.
+		const int32 Front = FMath::Max(0,I-1), Back = FMath::Min(Count-1,I+1);
+		const FVector Step = TrailPoints[Front] - TrailPoints[Back];
+		const float Speed = Step.Size2D() / FMath::Max(.001f,TrailPointAges[Back]-TrailPointAges[Front]);
+		Point.Drive = FMath::SmoothStep(30.f,570.f,Speed);
+		const FVector Tangent = Step.GetSafeNormal2D();
+		Point.Tangent = Tangent;
 		Point.Side = FVector(-Tangent.Y, Tangent.X, 0);
 		FVector FacingSide = FVector::CrossProduct(Tangent, CameraNormal).GetSafeNormal();
 		if (FVector::DotProduct(FacingSide, Point.Side) < 0) FacingSide *= -1;
@@ -172,7 +179,9 @@ void AFlickPiece::UpdateCollectionTrail(const float DeltaSeconds)
 		Point.Cap = FMath::Clamp((Count - 1 - I) / 4.0f, 0.0f, 1.0f);
 		Point.Birth = TrailClock - Point.Age;
 		Point.RootLife = FMath::Sqrt(Point.Life);
-		Point.Fade = FMath::Pow(Point.Life, 1.1f);
+		Point.Fade = FMath::Pow(Point.Life, 1.1f) * (.5f+.5f*FMath::SmoothStep(12.f,180.f,Speed));
+		// A highlight moves from the puck towards the dissipating tip.
+		Point.Surge = FMath::Square(FMath::Square(.5f+.5f*FMath::Cos(17.f*Point.Age-8.f*TrailClock)));
 	}
 	for (int32 Lane = 0; Lane < Style.Lanes; ++Lane)
 	{
@@ -181,40 +190,53 @@ void AFlickPiece::UpdateCollectionTrail(const float DeltaSeconds)
 		{
 			const auto& Point = Path[I];
 			const float Age = Point.Age, Life = Point.Life, Cap = Point.Cap, Birth = Point.Birth;
-			const float Strand = Lane - (Style.Lanes - 1) * 0.5f;
+			// Prism uses all lanes for colour. Other styles reserve lane zero for the soft core.
+			const float Strand = Lane - (Style.Lanes - (PuckTrail == 7 ? 1 : 0)) * .5f;
 			float Width = Lane == 0 ? Style.Width : 1.25f;
 			float Offset = Lane == 0 ? 0 : Strand * 6;
 			float Opacity = Lane == 0 ? .24f : .8f;
 			FLinearColor Color = Lane == 0 ? Style.Primary : FMath::Lerp(Style.Primary, Style.Secondary, Lane / float(Style.Lanes - 1));
-			const float Wave = FMath::Sin(Birth * 17 + Lane * 2.1f + TrailClock * 3);
+			const float Drift = 1-Life;
+			const float Wave = FMath::Sin(Birth * 14 + Lane * 2.1f - Age * 4);
+			float Lift = Lane == 0 ? 0 : Drift*(3+3*Wave);
 			switch (PuckTrail)
 			{
 			case 1: Offset *= 0.65f; if (Lane == 1) { Offset = 0; Width = 1.8f; Color = Style.Secondary; } break;
 			case 2: case 4:
-				Offset = Lane == 0 ? 0 : Strand * 5 + Wave * 6 * (1-Life);
-				Width = Lane == 0 ? Style.Width : (Lane == 1 ? 3.2f : 5.2f) * (.65f + .35f * Wave);
+				Offset = Lane == 0 ? 0 : Strand * (3+8*Drift) + Wave * 9 * Drift;
+				Lift = Drift * (PuckTrail==2 ? 19.f : 11.f) * (.74f+.54f*Wave);
+				Width = Lane == 0 ? Style.Width : (Lane == 1 ? 4.2f : 6.2f) * (.8f + .33f * Wave);
+				Color = FMath::Lerp(Style.Primary, Style.Secondary, Life*(.4f+.5f*Point.Surge));
 				Opacity = Lane == 0 ? .14f : .45f; break;
 			case 3: Offset = Lane == 0 ? 0 : Strand * 6 + Wave * 1.8f; break;
 			case 5: case 12:
-				Offset = Lane == 0 ? 0 : Strand * 5 + Wave * (PuckTrail == 12 ? 8 : 6);
+				Offset = Lane == 0 ? 0 : Strand * 4 + Wave * (PuckTrail == 12 ? 10 : 8);
+				Lift = (1-Wave*Wave)*7 + (PuckTrail==12 ? 22 : 5)*Drift;
 				Width = Lane == 0 ? Style.Width : (PuckTrail == 12 ? 5.0f : 2.8f);
 				Opacity = Lane == 0 ? .12f : .32f; break;
 			case 6:
-				Offset = Lane == 0 ? 0 : Strand * 5 + (Noise(Birth * 19 + Lane * 7 + FMath::FloorToFloat(TrailClock * 12)) - .5f) * 18;
+				{
+					const float Phase = TrailClock*10;
+					const float Key = FMath::RoundToFloat(Birth / SampleInterval) + Lane * 113 + FMath::FloorToFloat(Phase)*31;
+					const float Arc = FMath::Lerp(Noise(Key),Noise(Key+31),FMath::SmoothStep(.4f,1.f,FMath::Frac(Phase)));
+					Offset = Lane == 0 ? 0 : Strand * 5 + (Arc-.5f)*18;
+				}
 				Width = Lane == 0 ? Style.Width : (Lane == 1 ? .85f : .5f); Opacity = Lane == 0 ? .1f : .85f; break;
-			case 7: Color = FlickTrailStyle::Rainbow(Lane / 7.0f); Offset = Strand * 4; Width = 3.0f; Opacity = .52f; break;
+			case 7: Color = FlickTrailStyle::Rainbow(Lane / 7.0f); Offset = Strand * (4+1.6f*Drift) + 3*Wave*Drift; Width = 3.0f; Opacity = .52f; break;
 			case 8: Width = Lane == 0 ? Style.Width : .85f; Offset += Wave * 1.3f; break;
 			case 9:
-				Offset = Strand * 8 + Wave * 5; Width = Lane == 0 ? Style.Width : 9;
+				Offset = Strand * 8 + Wave * 7; Lift = Drift*(12+8*Wave); Width = Lane == 0 ? Style.Width : 9;
 				Color = FMath::Lerp(Style.Primary, Style.Secondary, .5f + Wave * .5f); Opacity = .16f; break;
 			case 10: Width = Lane == 0 ? Style.Width : .75f; Offset = 0; Opacity = Lane == 0 ? .08f : .35f; break;
 			case 11: Offset = Strand * 4 + Wave * 3; Width = Lane == 0 ? Style.Width : 2; Opacity = .17f; break;
 			default: break;
 			}
-			Color.A = FMath::Min(0.95f, Opacity * 1.15f) * Point.Fade * Cap;
-			const float Lift = Lane == 0 ? 0 : (1-Life)*(2+3*Wave);
-			const FVector Center = TrailPoints[I] + Point.Side * Offset * Point.RootLife + FVector(0,0,3.5f + Lane*.25f + Lift);
-			Ribbons.Pair(Center, Point.RibbonSide, Width * Point.RootLife * Cap, Color, Age / Style.Lifetime);
+			Color = FMath::Lerp(Color,FLinearColor::White,Point.Surge*(Lane == 0 ? .04f : .16f));
+			Color.A = FMath::Min(.95f,Opacity*(1.f+.42f*Point.Surge)) * Point.Fade * Cap;
+			const float Spread = .72f+.4f*Point.Drive;
+			const FVector Center = TrailPoints[I] + Point.Side * Offset * Point.RootLife * Spread
+				+ FVector(0,0,3.5f + Lane*.25f + Lift);
+			Ribbons.Pair(Center, Point.RibbonSide, Width * Point.RootLife * Cap * Spread * (1+.3f*Point.Surge), Color, Age / Style.Lifetime);
 			if (I < Count - 1)
 			{
 				const int32 A = Start + I * 2;
@@ -229,8 +251,7 @@ void AFlickPiece::UpdateCollectionTrail(const float DeltaSeconds)
 		const float Seed = FMath::RoundToFloat((TrailClock - Age) / SampleInterval);
 		if (FMath::RoundToInt(Seed) % Style.ParticleStride != 0) continue;
 		const float N = Noise(Seed), N2 = Noise(Seed + 67);
-		const FVector Tangent = (TrailPoints[I-1] - TrailPoints[FMath::Min(Count-1,I+1)]).GetSafeNormal2D();
-		const FVector Side(-Tangent.Y, Tangent.X, 0);
+		const FVector Tangent = Path[I].Tangent, Side = Path[I].Side;
 		float Size = FMath::Lerp(1.3f, 3.8f, N), Spread = 26, Rise = 14, Opacity = .8f;
 		if (PuckTrail == 2) { Size = FMath::Lerp(2.5f, 5.5f, N); Rise = 20; Spread = 26; }
 		if (PuckTrail == 4) { Size *= .7f; Rise = 27; Spread = 35; }
@@ -241,20 +262,30 @@ void AFlickPiece::UpdateCollectionTrail(const float DeltaSeconds)
 		if (PuckTrail == 12) { Size = FMath::Lerp(7.f, 14.f, N); Rise = 28; Spread = 38; Opacity = .16f; }
 		FLinearColor Color = PuckTrail == 7 ? FlickTrailStyle::Rainbow(N) : FMath::Lerp(Style.Primary, Style.Secondary, N2);
 		Color.A = FMath::Min(0.95f, Opacity * 1.3f) * FMath::Pow(Life, 1.2f) * FMath::Clamp(Age / .06f, 0.0f, 1.0f);
-		const FVector Center = TrailPoints[I] + Side * (N-.5f) * (6 + Spread * (1-Life)) + FVector(0,0,3 + Age * Rise);
+		const float U = 1-Life;
+		const bool bStreak = PuckTrail == 2 || PuckTrail == 4 || PuckTrail == 6 || PuckTrail == 8;
+		const float Drift = 1-FMath::Square(Life);
+		const float Wobble = FMath::Sin(9*U+N2*2*PI);
+		const float SideSpeed = (N-.5f)*Spread*(.9f+.65f*Path[I].Drive);
+		const float Kick = bStreak ? 12+28*N2 : 5.f;
+		float Height = 4+U*Rise*(.65f+.55f*N2);
+		if (bStreak || PuckTrail==3) Height += 4*U*Life*(6+9*N)-U*U*Rise*.5f;
+		FVector Center = TrailPoints[I] + Side * ((N-.5f)*6+SideSpeed*Drift+U*Wobble*6)
+			- Tangent*(Kick*Drift) + FVector(0,0,Height);
+		if (PuckTrail == 10) Center = Center.GridSnap(3.f);
 		const float Rotation = PuckTrail == 10 ? 0 : (N2-.5f) * 1.1f + Age * (PuckTrail == 11 ? .5f : 2.5f);
 		FVector Right = CameraRight * FMath::Cos(Rotation) + CameraUp * FMath::Sin(Rotation);
 		FVector Up = CameraUp * FMath::Cos(Rotation) - CameraRight * FMath::Sin(Rotation);
-		if (PuckTrail == 2 || PuckTrail == 4 || PuckTrail == 6 || PuckTrail == 8)
+		if (bStreak)
 		{
-			const FVector Flight = -Tangent*90 + FVector(0,0,Rise);
+			const FVector Flight = (-Tangent*Kick+Side*SideSpeed)*2*Life
+				+ FVector(0,0,Rise*(.65f+.55f*N2-U)+4*(1-2*U)*(6+9*N));
 			Right = (CameraRight*FVector::DotProduct(Flight,CameraRight)
 				+CameraUp*FVector::DotProduct(Flight,CameraUp)).GetSafeNormal();
 			Up = FVector::CrossProduct(FVector::CrossProduct(CameraRight,CameraUp),Right).GetSafeNormal();
 		}
 		Size *= FMath::Sqrt(Life);
-		const bool bStreak = PuckTrail == 2 || PuckTrail == 4 || PuckTrail == 6 || PuckTrail == 8;
-		Particles.Quad(Center, Right, Up, Size*(bStreak ? 3.f : 1.f), Size*(bStreak ? .4f : 1.f), Color);
+		Particles.Quad(Center, Right, Up, Size*(bStreak ? 1.5f+2.f*Life : 1.f), Size*(bStreak ? .4f : 1.f), Color);
 	}
 	Ribbons.Upload(CosmeticRibbon, 0);
 	Particles.Upload(CosmeticRibbon, 1);

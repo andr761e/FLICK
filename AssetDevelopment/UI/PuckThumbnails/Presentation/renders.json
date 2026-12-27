@@ -1,272 +1,362 @@
 [
-  {
-    "archetype": "Standard",
-    "skin": 0,
-    "source_sha256": "233d102a51d8541475a3e23922f00f8824f6f73ccd6e72829b8a3b847ee1e934"
-  },
-  {
-    "archetype": "Standard",
-    "skin": 1,
-    "source_sha256": "233d102a51d8541475a3e23922f00f8824f6f73ccd6e72829b8a3b847ee1e934"
-  },
-  {
-    "archetype": "Standard",
-    "skin": 2,
-    "source_sha256": "233d102a51d8541475a3e23922f00f8824f6f73ccd6e72829b8a3b847ee1e934"
-  },
-  {
-    "archetype": "Standard",
-    "skin": 3,
-    "source_sha256": "233d102a51d8541475a3e23922f00f8824f6f73ccd6e72829b8a3b847ee1e934"
-  },
-  {
-    "archetype": "Standard",
-    "skin": 4,
-    "source_sha256": "233d102a51d8541475a3e23922f00f8824f6f73ccd6e72829b8a3b847ee1e934"
-  },
-  {
-    "archetype": "Standard",
-    "skin": 5,
-    "source_sha256": "233d102a51d8541475a3e23922f00f8824f6f73ccd6e72829b8a3b847ee1e934"
-  },
-  {
-    "archetype": "Heavy",
-    "skin": 0,
-    "source_sha256": "1f508070febe3c9695e1d0e83c089424e71351f2145f1d1eb9905f726a51de9a"
-  },
-  {
-    "archetype": "Heavy",
-    "skin": 1,
-    "source_sha256": "1f508070febe3c9695e1d0e83c089424e71351f2145f1d1eb9905f726a51de9a"
-  },
-  {
-    "archetype": "Heavy",
-    "skin": 2,
-    "source_sha256": "1f508070febe3c9695e1d0e83c089424e71351f2145f1d1eb9905f726a51de9a"
-  },
-  {
-    "archetype": "Heavy",
-    "skin": 3,
-    "source_sha256": "1f508070febe3c9695e1d0e83c089424e71351f2145f1d1eb9905f726a51de9a"
-  },
-  {
-    "archetype": "Heavy",
-    "skin": 4,
-    "source_sha256": "1f508070febe3c9695e1d0e83c089424e71351f2145f1d1eb9905f726a51de9a"
-  },
-  {
-    "archetype": "Heavy",
-    "skin": 5,
-    "source_sha256": "1f508070febe3c9695e1d0e83c089424e71351f2145f1d1eb9905f726a51de9a"
-  },
-  {
-    "archetype": "Striker",
-    "skin": 0,
-    "source_sha256": "1f1366d63d0d2cbb9959565aec1bf8d7997a237df5f1047f38e44df669e6c7ad"
-  },
-  {
-    "archetype": "Striker",
-    "skin": 1,
-    "source_sha256": "1f1366d63d0d2cbb9959565aec1bf8d7997a237df5f1047f38e44df669e6c7ad"
-  },
-  {
-    "archetype": "Striker",
-    "skin": 2,
-    "source_sha256": "1f1366d63d0d2cbb9959565aec1bf8d7997a237df5f1047f38e44df669e6c7ad"
-  },
-  {
-    "archetype": "Striker",
-    "skin": 3,
-    "source_sha256": "1f1366d63d0d2cbb9959565aec1bf8d7997a237df5f1047f38e44df669e6c7ad"
-  },
-  {
-    "archetype": "Striker",
-    "skin": 4,
-    "source_sha256": "1f1366d63d0d2cbb9959565aec1bf8d7997a237df5f1047f38e44df669e6c7ad"
-  },
-  {
-    "archetype": "Striker",
-    "skin": 5,
-    "source_sha256": "1f1366d63d0d2cbb9959565aec1bf8d7997a237df5f1047f38e44df669e6c7ad"
-  },
-  {
-    "archetype": "Grippy",
-    "skin": 0,
-    "source_sha256": "89768103f317537ca8c863f18552c48b35fbda778aee585f82db7c2460f05663"
-  },
-  {
-    "archetype": "Grippy",
-    "skin": 1,
-    "source_sha256": "89768103f317537ca8c863f18552c48b35fbda778aee585f82db7c2460f05663"
-  },
-  {
-    "archetype": "Grippy",
-    "skin": 2,
-    "source_sha256": "89768103f317537ca8c863f18552c48b35fbda778aee585f82db7c2460f05663"
-  },
-  {
-    "archetype": "Grippy",
-    "skin": 3,
-    "source_sha256": "89768103f317537ca8c863f18552c48b35fbda778aee585f82db7c2460f05663"
-  },
-  {
-    "archetype": "Grippy",
-    "skin": 4,
-    "source_sha256": "89768103f317537ca8c863f18552c48b35fbda778aee585f82db7c2460f05663"
-  },
-  {
-    "archetype": "Grippy",
-    "skin": 5,
-    "source_sha256": "89768103f317537ca8c863f18552c48b35fbda778aee585f82db7c2460f05663"
-  },
-  {
-    "archetype": "Slider",
-    "skin": 0,
-    "source_sha256": "bb62c38ca7e241617d435c630ee25a6fd40adea20236d0ae68e1094df32fe475"
-  },
-  {
-    "archetype": "Slider",
-    "skin": 1,
-    "source_sha256": "bb62c38ca7e241617d435c630ee25a6fd40adea20236d0ae68e1094df32fe475"
-  },
-  {
-    "archetype": "Slider",
-    "skin": 2,
-    "source_sha256": "bb62c38ca7e241617d435c630ee25a6fd40adea20236d0ae68e1094df32fe475"
-  },
-  {
-    "archetype": "Slider",
-    "skin": 3,
-    "source_sha256": "bb62c38ca7e241617d435c630ee25a6fd40adea20236d0ae68e1094df32fe475"
-  },
-  {
-    "archetype": "Slider",
-    "skin": 4,
-    "source_sha256": "bb62c38ca7e241617d435c630ee25a6fd40adea20236d0ae68e1094df32fe475"
-  },
-  {
-    "archetype": "Slider",
-    "skin": 5,
-    "source_sha256": "bb62c38ca7e241617d435c630ee25a6fd40adea20236d0ae68e1094df32fe475"
-  },
-  {
-    "archetype": "Blocker",
-    "skin": 0,
-    "source_sha256": "0fffde22548856fb9dd42be82b8b7012bd3936abfb247beec51e4f180f2c261c"
-  },
-  {
-    "archetype": "Blocker",
-    "skin": 1,
-    "source_sha256": "0fffde22548856fb9dd42be82b8b7012bd3936abfb247beec51e4f180f2c261c"
-  },
-  {
-    "archetype": "Blocker",
-    "skin": 2,
-    "source_sha256": "0fffde22548856fb9dd42be82b8b7012bd3936abfb247beec51e4f180f2c261c"
-  },
-  {
-    "archetype": "Blocker",
-    "skin": 3,
-    "source_sha256": "0fffde22548856fb9dd42be82b8b7012bd3936abfb247beec51e4f180f2c261c"
-  },
-  {
-    "archetype": "Blocker",
-    "skin": 4,
-    "source_sha256": "0fffde22548856fb9dd42be82b8b7012bd3936abfb247beec51e4f180f2c261c"
-  },
-  {
-    "archetype": "Blocker",
-    "skin": 5,
-    "source_sha256": "0fffde22548856fb9dd42be82b8b7012bd3936abfb247beec51e4f180f2c261c"
-  },
-  {
-    "archetype": "Compact",
-    "skin": 0,
-    "source_sha256": "ac6e21aaff71a74bc0fce783d480baa6e9d3b25a5df5c4c83919a8978b07fa37"
-  },
-  {
-    "archetype": "Compact",
-    "skin": 1,
-    "source_sha256": "ac6e21aaff71a74bc0fce783d480baa6e9d3b25a5df5c4c83919a8978b07fa37"
-  },
-  {
-    "archetype": "Compact",
-    "skin": 2,
-    "source_sha256": "ac6e21aaff71a74bc0fce783d480baa6e9d3b25a5df5c4c83919a8978b07fa37"
-  },
-  {
-    "archetype": "Compact",
-    "skin": 3,
-    "source_sha256": "ac6e21aaff71a74bc0fce783d480baa6e9d3b25a5df5c4c83919a8978b07fa37"
-  },
-  {
-    "archetype": "Compact",
-    "skin": 4,
-    "source_sha256": "ac6e21aaff71a74bc0fce783d480baa6e9d3b25a5df5c4c83919a8978b07fa37"
-  },
-  {
-    "archetype": "Compact",
-    "skin": 5,
-    "source_sha256": "ac6e21aaff71a74bc0fce783d480baa6e9d3b25a5df5c4c83919a8978b07fa37"
-  },
-  {
-    "archetype": "Bouncer",
-    "skin": 0,
-    "source_sha256": "83ce8da05e8dd604bb7f36815cb0057832e5a89ba6e8caf35fcaf3383857f5d4"
-  },
-  {
-    "archetype": "Bouncer",
-    "skin": 1,
-    "source_sha256": "83ce8da05e8dd604bb7f36815cb0057832e5a89ba6e8caf35fcaf3383857f5d4"
-  },
-  {
-    "archetype": "Bouncer",
-    "skin": 2,
-    "source_sha256": "83ce8da05e8dd604bb7f36815cb0057832e5a89ba6e8caf35fcaf3383857f5d4"
-  },
-  {
-    "archetype": "Bouncer",
-    "skin": 3,
-    "source_sha256": "83ce8da05e8dd604bb7f36815cb0057832e5a89ba6e8caf35fcaf3383857f5d4"
-  },
-  {
-    "archetype": "Bouncer",
-    "skin": 4,
-    "source_sha256": "83ce8da05e8dd604bb7f36815cb0057832e5a89ba6e8caf35fcaf3383857f5d4"
-  },
-  {
-    "archetype": "Bouncer",
-    "skin": 5,
-    "source_sha256": "83ce8da05e8dd604bb7f36815cb0057832e5a89ba6e8caf35fcaf3383857f5d4"
-  },
-  {
-    "archetype": "Toppler",
-    "skin": 0,
-    "source_sha256": "d3acc3474f76daa0f8d332fdf08ad8f0d4babf63a757bc59385ad2146eed9015"
-  },
-  {
-    "archetype": "Toppler",
-    "skin": 1,
-    "source_sha256": "d3acc3474f76daa0f8d332fdf08ad8f0d4babf63a757bc59385ad2146eed9015"
-  },
-  {
-    "archetype": "Toppler",
-    "skin": 2,
-    "source_sha256": "d3acc3474f76daa0f8d332fdf08ad8f0d4babf63a757bc59385ad2146eed9015"
-  },
-  {
-    "archetype": "Toppler",
-    "skin": 3,
-    "source_sha256": "d3acc3474f76daa0f8d332fdf08ad8f0d4babf63a757bc59385ad2146eed9015"
-  },
-  {
-    "archetype": "Toppler",
-    "skin": 4,
-    "source_sha256": "d3acc3474f76daa0f8d332fdf08ad8f0d4babf63a757bc59385ad2146eed9015"
-  },
-  {
-    "archetype": "Toppler",
-    "skin": 5,
-    "source_sha256": "d3acc3474f76daa0f8d332fdf08ad8f0d4babf63a757bc59385ad2146eed9015"
-  }
+    {
+        "archetype":  "Standard",
+        "skin":  0,
+        "source_sha256":  "233d102a51d8541475a3e23922f00f8824f6f73ccd6e72829b8a3b847ee1e934"
+    },
+    {
+        "archetype":  "Standard",
+        "skin":  1,
+        "source_sha256":  "233d102a51d8541475a3e23922f00f8824f6f73ccd6e72829b8a3b847ee1e934"
+    },
+    {
+        "archetype":  "Standard",
+        "skin":  2,
+        "source_sha256":  "233d102a51d8541475a3e23922f00f8824f6f73ccd6e72829b8a3b847ee1e934"
+    },
+    {
+        "archetype":  "Standard",
+        "skin":  3,
+        "source_sha256":  "233d102a51d8541475a3e23922f00f8824f6f73ccd6e72829b8a3b847ee1e934"
+    },
+    {
+        "archetype":  "Standard",
+        "skin":  4,
+        "source_sha256":  "233d102a51d8541475a3e23922f00f8824f6f73ccd6e72829b8a3b847ee1e934"
+    },
+    {
+        "archetype":  "Standard",
+        "skin":  5,
+        "source_sha256":  "233d102a51d8541475a3e23922f00f8824f6f73ccd6e72829b8a3b847ee1e934"
+    },
+    {
+        "archetype":  "Standard",
+        "skin":  6,
+        "source_sha256":  "5b8baf3c6d8852ddb40fd928965c4fb584e0335b8485f7cc5f326f32fd23a5b5"
+    },
+    {
+        "archetype":  "Standard",
+        "skin":  7,
+        "source_sha256":  "2be93c8120e8028a6f1bdf8a225d6cd3eb5a66564f4bbbd50dc47b6490faa01d"
+    },
+    {
+        "archetype":  "Heavy",
+        "skin":  0,
+        "source_sha256":  "1f508070febe3c9695e1d0e83c089424e71351f2145f1d1eb9905f726a51de9a"
+    },
+    {
+        "archetype":  "Heavy",
+        "skin":  1,
+        "source_sha256":  "1f508070febe3c9695e1d0e83c089424e71351f2145f1d1eb9905f726a51de9a"
+    },
+    {
+        "archetype":  "Heavy",
+        "skin":  2,
+        "source_sha256":  "1f508070febe3c9695e1d0e83c089424e71351f2145f1d1eb9905f726a51de9a"
+    },
+    {
+        "archetype":  "Heavy",
+        "skin":  3,
+        "source_sha256":  "1f508070febe3c9695e1d0e83c089424e71351f2145f1d1eb9905f726a51de9a"
+    },
+    {
+        "archetype":  "Heavy",
+        "skin":  4,
+        "source_sha256":  "1f508070febe3c9695e1d0e83c089424e71351f2145f1d1eb9905f726a51de9a"
+    },
+    {
+        "archetype":  "Heavy",
+        "skin":  5,
+        "source_sha256":  "1f508070febe3c9695e1d0e83c089424e71351f2145f1d1eb9905f726a51de9a"
+    },
+    {
+        "archetype":  "Heavy",
+        "skin":  6,
+        "source_sha256":  "f8d9d4a29d04b10b6fef9540cb062fda32a339a18a50f0177a2883b23a58b439"
+    },
+    {
+        "archetype":  "Heavy",
+        "skin":  7,
+        "source_sha256":  "c645da2da6211446780b6bce71393be4894068ba920991392343b0312ac849cc"
+    },
+    {
+        "archetype":  "Striker",
+        "skin":  0,
+        "source_sha256":  "1f1366d63d0d2cbb9959565aec1bf8d7997a237df5f1047f38e44df669e6c7ad"
+    },
+    {
+        "archetype":  "Striker",
+        "skin":  1,
+        "source_sha256":  "1f1366d63d0d2cbb9959565aec1bf8d7997a237df5f1047f38e44df669e6c7ad"
+    },
+    {
+        "archetype":  "Striker",
+        "skin":  2,
+        "source_sha256":  "1f1366d63d0d2cbb9959565aec1bf8d7997a237df5f1047f38e44df669e6c7ad"
+    },
+    {
+        "archetype":  "Striker",
+        "skin":  3,
+        "source_sha256":  "1f1366d63d0d2cbb9959565aec1bf8d7997a237df5f1047f38e44df669e6c7ad"
+    },
+    {
+        "archetype":  "Striker",
+        "skin":  4,
+        "source_sha256":  "1f1366d63d0d2cbb9959565aec1bf8d7997a237df5f1047f38e44df669e6c7ad"
+    },
+    {
+        "archetype":  "Striker",
+        "skin":  5,
+        "source_sha256":  "1f1366d63d0d2cbb9959565aec1bf8d7997a237df5f1047f38e44df669e6c7ad"
+    },
+    {
+        "archetype":  "Striker",
+        "skin":  6,
+        "source_sha256":  "165eb6bfb894dd1640b8e00d90200a08139345d1e3882175d5bef17ee6ddd343"
+    },
+    {
+        "archetype":  "Striker",
+        "skin":  7,
+        "source_sha256":  "abba65174b82630195f6d66bd1218cae1f68755d60b187ffe9c66dbcf201479b"
+    },
+    {
+        "archetype":  "Grippy",
+        "skin":  0,
+        "source_sha256":  "89768103f317537ca8c863f18552c48b35fbda778aee585f82db7c2460f05663"
+    },
+    {
+        "archetype":  "Grippy",
+        "skin":  1,
+        "source_sha256":  "89768103f317537ca8c863f18552c48b35fbda778aee585f82db7c2460f05663"
+    },
+    {
+        "archetype":  "Grippy",
+        "skin":  2,
+        "source_sha256":  "89768103f317537ca8c863f18552c48b35fbda778aee585f82db7c2460f05663"
+    },
+    {
+        "archetype":  "Grippy",
+        "skin":  3,
+        "source_sha256":  "89768103f317537ca8c863f18552c48b35fbda778aee585f82db7c2460f05663"
+    },
+    {
+        "archetype":  "Grippy",
+        "skin":  4,
+        "source_sha256":  "89768103f317537ca8c863f18552c48b35fbda778aee585f82db7c2460f05663"
+    },
+    {
+        "archetype":  "Grippy",
+        "skin":  5,
+        "source_sha256":  "89768103f317537ca8c863f18552c48b35fbda778aee585f82db7c2460f05663"
+    },
+    {
+        "archetype":  "Grippy",
+        "skin":  6,
+        "source_sha256":  "6e596bbe0d2d99432ab5053532f805c820a8642af4673668843a5e8e64d75a7e"
+    },
+    {
+        "archetype":  "Grippy",
+        "skin":  7,
+        "source_sha256":  "f2679cc9b4043797ae2bef82af1f79dbc9bbca0ade4617755c22f962eeb4bcb9"
+    },
+    {
+        "archetype":  "Slider",
+        "skin":  0,
+        "source_sha256":  "bb62c38ca7e241617d435c630ee25a6fd40adea20236d0ae68e1094df32fe475"
+    },
+    {
+        "archetype":  "Slider",
+        "skin":  1,
+        "source_sha256":  "bb62c38ca7e241617d435c630ee25a6fd40adea20236d0ae68e1094df32fe475"
+    },
+    {
+        "archetype":  "Slider",
+        "skin":  2,
+        "source_sha256":  "bb62c38ca7e241617d435c630ee25a6fd40adea20236d0ae68e1094df32fe475"
+    },
+    {
+        "archetype":  "Slider",
+        "skin":  3,
+        "source_sha256":  "bb62c38ca7e241617d435c630ee25a6fd40adea20236d0ae68e1094df32fe475"
+    },
+    {
+        "archetype":  "Slider",
+        "skin":  4,
+        "source_sha256":  "bb62c38ca7e241617d435c630ee25a6fd40adea20236d0ae68e1094df32fe475"
+    },
+    {
+        "archetype":  "Slider",
+        "skin":  5,
+        "source_sha256":  "bb62c38ca7e241617d435c630ee25a6fd40adea20236d0ae68e1094df32fe475"
+    },
+    {
+        "archetype":  "Slider",
+        "skin":  6,
+        "source_sha256":  "424630229b7dc14063afa0789c3b9502fbb9ddc9f5a20452ba59c1e58730f1a3"
+    },
+    {
+        "archetype":  "Slider",
+        "skin":  7,
+        "source_sha256":  "a09aa28c10a9a57826735eae80e297e90489e9f8d9b975c6a05e775e231db6b3"
+    },
+    {
+        "archetype":  "Blocker",
+        "skin":  0,
+        "source_sha256":  "0fffde22548856fb9dd42be82b8b7012bd3936abfb247beec51e4f180f2c261c"
+    },
+    {
+        "archetype":  "Blocker",
+        "skin":  1,
+        "source_sha256":  "0fffde22548856fb9dd42be82b8b7012bd3936abfb247beec51e4f180f2c261c"
+    },
+    {
+        "archetype":  "Blocker",
+        "skin":  2,
+        "source_sha256":  "0fffde22548856fb9dd42be82b8b7012bd3936abfb247beec51e4f180f2c261c"
+    },
+    {
+        "archetype":  "Blocker",
+        "skin":  3,
+        "source_sha256":  "0fffde22548856fb9dd42be82b8b7012bd3936abfb247beec51e4f180f2c261c"
+    },
+    {
+        "archetype":  "Blocker",
+        "skin":  4,
+        "source_sha256":  "0fffde22548856fb9dd42be82b8b7012bd3936abfb247beec51e4f180f2c261c"
+    },
+    {
+        "archetype":  "Blocker",
+        "skin":  5,
+        "source_sha256":  "0fffde22548856fb9dd42be82b8b7012bd3936abfb247beec51e4f180f2c261c"
+    },
+    {
+        "archetype":  "Blocker",
+        "skin":  6,
+        "source_sha256":  "89a03da9e810288bf7e535f30057a26c099f739fe94d7356a8483ae0d1bf878a"
+    },
+    {
+        "archetype":  "Blocker",
+        "skin":  7,
+        "source_sha256":  "3bbbd2ca0ef613d8f86e7aabb99a18678fb2403898b1fb845cc2b60dd9920331"
+    },
+    {
+        "archetype":  "Compact",
+        "skin":  0,
+        "source_sha256":  "ac6e21aaff71a74bc0fce783d480baa6e9d3b25a5df5c4c83919a8978b07fa37"
+    },
+    {
+        "archetype":  "Compact",
+        "skin":  1,
+        "source_sha256":  "ac6e21aaff71a74bc0fce783d480baa6e9d3b25a5df5c4c83919a8978b07fa37"
+    },
+    {
+        "archetype":  "Compact",
+        "skin":  2,
+        "source_sha256":  "ac6e21aaff71a74bc0fce783d480baa6e9d3b25a5df5c4c83919a8978b07fa37"
+    },
+    {
+        "archetype":  "Compact",
+        "skin":  3,
+        "source_sha256":  "ac6e21aaff71a74bc0fce783d480baa6e9d3b25a5df5c4c83919a8978b07fa37"
+    },
+    {
+        "archetype":  "Compact",
+        "skin":  4,
+        "source_sha256":  "ac6e21aaff71a74bc0fce783d480baa6e9d3b25a5df5c4c83919a8978b07fa37"
+    },
+    {
+        "archetype":  "Compact",
+        "skin":  5,
+        "source_sha256":  "ac6e21aaff71a74bc0fce783d480baa6e9d3b25a5df5c4c83919a8978b07fa37"
+    },
+    {
+        "archetype":  "Compact",
+        "skin":  6,
+        "source_sha256":  "c685a2b3fa34a6c59e3106346f79630e02ba1b517151ec8f3563109ddb60c425"
+    },
+    {
+        "archetype":  "Compact",
+        "skin":  7,
+        "source_sha256":  "3c5ad995f03aa4bd2837ed193096f1ada677d897b7b5771e1cc319305686b435"
+    },
+    {
+        "archetype":  "Bouncer",
+        "skin":  0,
+        "source_sha256":  "83ce8da05e8dd604bb7f36815cb0057832e5a89ba6e8caf35fcaf3383857f5d4"
+    },
+    {
+        "archetype":  "Bouncer",
+        "skin":  1,
+        "source_sha256":  "83ce8da05e8dd604bb7f36815cb0057832e5a89ba6e8caf35fcaf3383857f5d4"
+    },
+    {
+        "archetype":  "Bouncer",
+        "skin":  2,
+        "source_sha256":  "83ce8da05e8dd604bb7f36815cb0057832e5a89ba6e8caf35fcaf3383857f5d4"
+    },
+    {
+        "archetype":  "Bouncer",
+        "skin":  3,
+        "source_sha256":  "83ce8da05e8dd604bb7f36815cb0057832e5a89ba6e8caf35fcaf3383857f5d4"
+    },
+    {
+        "archetype":  "Bouncer",
+        "skin":  4,
+        "source_sha256":  "83ce8da05e8dd604bb7f36815cb0057832e5a89ba6e8caf35fcaf3383857f5d4"
+    },
+    {
+        "archetype":  "Bouncer",
+        "skin":  5,
+        "source_sha256":  "83ce8da05e8dd604bb7f36815cb0057832e5a89ba6e8caf35fcaf3383857f5d4"
+    },
+    {
+        "archetype":  "Bouncer",
+        "skin":  6,
+        "source_sha256":  "7ad35be360561be8a863bcb6ab4b80e2b5514e1def872b86f1750244b4fcec0b"
+    },
+    {
+        "archetype":  "Bouncer",
+        "skin":  7,
+        "source_sha256":  "770c3066891af0ccac4328fe3a8a36ce549d052a2eda227d2fbfb0e99d1f35da"
+    },
+    {
+        "archetype":  "Toppler",
+        "skin":  0,
+        "source_sha256":  "d3acc3474f76daa0f8d332fdf08ad8f0d4babf63a757bc59385ad2146eed9015"
+    },
+    {
+        "archetype":  "Toppler",
+        "skin":  1,
+        "source_sha256":  "d3acc3474f76daa0f8d332fdf08ad8f0d4babf63a757bc59385ad2146eed9015"
+    },
+    {
+        "archetype":  "Toppler",
+        "skin":  2,
+        "source_sha256":  "d3acc3474f76daa0f8d332fdf08ad8f0d4babf63a757bc59385ad2146eed9015"
+    },
+    {
+        "archetype":  "Toppler",
+        "skin":  3,
+        "source_sha256":  "d3acc3474f76daa0f8d332fdf08ad8f0d4babf63a757bc59385ad2146eed9015"
+    },
+    {
+        "archetype":  "Toppler",
+        "skin":  4,
+        "source_sha256":  "d3acc3474f76daa0f8d332fdf08ad8f0d4babf63a757bc59385ad2146eed9015"
+    },
+    {
+        "archetype":  "Toppler",
+        "skin":  5,
+        "source_sha256":  "d3acc3474f76daa0f8d332fdf08ad8f0d4babf63a757bc59385ad2146eed9015"
+    },
+    {
+        "archetype":  "Toppler",
+        "skin":  6,
+        "source_sha256":  "35484635e73a1989f9283c526e24380d74daa70251c835f211a7a7fe2a1dfb42"
+    },
+    {
+        "archetype":  "Toppler",
+        "skin":  7,
+        "source_sha256":  "24dd48e63df1975a07fcc9c0d8a9722188993aa330f210a63b45ebb604a78fa7"
+    }
 ]

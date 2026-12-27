@@ -172,7 +172,7 @@ public:
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
 	void RefreshLightingSettings();
-	void SetLockerPreview(int32 Category);
+	void SetLockerPreview(int32 Category, int32 TemporaryEffect = INDEX_NONE);
 	void RotateLockerPreview(float DeltaDegrees);
 	void ZoomLockerPreview(float Steps);
 	void UpdateLockerPreview(float DeltaSeconds);

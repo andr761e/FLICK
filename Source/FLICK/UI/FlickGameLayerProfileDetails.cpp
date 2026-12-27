@@ -225,7 +225,11 @@ TSharedRef<SWidget> SFlickGameLayer::BuildProfileStatsPanel()
 
 TSharedRef<SWidget> SFlickGameLayer::BuildProfileHistoryPanel()
 {
-    const auto Records=[this]() { const auto* I=PlayerController.IsValid() ? Cast<UFlickGameInstance>(PlayerController->GetGameInstance()) : nullptr; return I ? I->GetRecentMatches() : TArray<FFlickProfileMatchRecord>(); };
+    const auto Records=[this]() -> TConstArrayView<FFlickProfileMatchRecord> {
+        const auto* I=PlayerController.IsValid() ? Cast<UFlickGameInstance>(PlayerController->GetGameInstance()) : nullptr;
+        if (I) return I->GetRecentMatches();
+        return {};
+    };
     TSharedRef<SVerticalBox> Rows=SNew(SVerticalBox);
     for (int32 Index=0; Index<8; ++Index)
     {
@@ -239,6 +243,17 @@ TSharedRef<SWidget> SFlickGameLayer::BuildProfileHistoryPanel()
                     + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(SVerticalBox)
                         + SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text_Lambda([Record]() { const auto R=Record(); return FText::FromString(FString::Printf(TEXT("%s  //  %s"),R.bRanked ? TEXT("COMPETITIVE") : TEXT("CASUAL"),R.Variant==EFlickMatchVariant::Bob ? TEXT("BOB 1V1") : *FString::Printf(TEXT("KNOCKOUT %dV%d"),R.PlayersPerTeam,R.PlayersPerTeam))); }).Font(DisplayFont(12)).ColorAndOpacity(Paper)]
                         + SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text_Lambda([Record]() { const auto R=Record(); return FText::FromString(R.CompletedUnixTime>0 ? FDateTime::FromUnixTimestamp(R.CompletedUnixTime).ToString(TEXT("%d/%m/%Y  %H:%M UTC")) : TEXT("TIME UNAVAILABLE")); }).Font(UiFont(9)).ColorAndOpacity(Muted)]]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(4,0,10,0)
+                    [SNew(SBox).WidthOverride(52)
+                        .Visibility_Lambda([Record]() { return Record().PortraitSkin == INDEX_NONE ? EVisibility::Collapsed : EVisibility::Visible; })
+                        .ToolTipText_Lambda([Record]() {
+                            const auto R = Record();
+                            const int32 Category = FlickCosmeticCatalog::PuckCategoryStart + static_cast<int32>(R.PortraitType);
+                            const auto& Items = FlickCosmeticCatalog::GetItems(Category);
+                            return Items.IsValidIndex(R.PortraitSkin) ? FText::FromString(FlickCosmeticCatalog::GetCategoryName(Category) + TEXT("  /  ") + Items[R.PortraitSkin]) : FText::GetEmpty();
+                        })
+                        [SNew(SFlickPuckThumbnail).Archetype_Lambda([Record]() { return Record().PortraitType; })
+                            .Skin_Lambda([Record]() { return Record().PortraitSkin; })]]
                     + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).WidthOverride(84).HAlign(HAlign_Center)[SNew(STextBlock).Text_Lambda([Record]() { return FText::AsNumber(Record().Points); }).Font(DisplayFont(20)).ColorAndOpacity(Paper)]]
                     + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).WidthOverride(84).HAlign(HAlign_Center)[SNew(STextBlock).Text_Lambda([Record]() { return FText::AsNumber(Record().Knockouts); }).Font(DisplayFont(20)).ColorAndOpacity(Cyan)]]
                     + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).WidthOverride(84).HAlign(HAlign_Center)[SNew(STextBlock).Text_Lambda([Record]() { return FText::AsNumber(Record().Shots); }).Font(DisplayFont(20)).ColorAndOpacity(Paper)]]]]];

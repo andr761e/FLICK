@@ -16,6 +16,7 @@
 #include "UI/FlickPuckHoverWidget.h"
 #include "Core/FlickVisualSettings.h"
 #include "UI/FlickGameLayer.h"
+#include "UI/FlickPlaylistPreview.h"
 #include "Game/FlickGameMode.h"
 #include "Widgets/Input/SButton.h"
 
@@ -285,6 +286,8 @@ bool FFlickPuckInspectionTest::RunTest(const FString& Parameters)
 	auto* Mode = World->SpawnActor<AFlickGameMode>();
 	Layer->GameMode = Mode;
 	Layer->SelectedPlayPlaylist = EFlickPlayPlaylist::Training;
+	// This fixture builds a single card directly, bypassing BuildModeSelect's setup.
+	Layer->PlaylistPreview = MakeShared<FFlickPlaylistPreview>();
 	const auto CardBox = Layer->BuildTrainingActivityCard(
 		EFlickTrainingActivity::BotMatch, TEXT("1V1 VS BOT"), TEXT(""), TEXT(""), FLinearColor::White);
 	const auto Card = StaticCastSharedRef<SButton>(CardBox->GetChildren()->GetChildAt(0));

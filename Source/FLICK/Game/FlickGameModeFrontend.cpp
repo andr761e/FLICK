@@ -803,7 +803,7 @@ void AFlickGameMode::StartTrainingMode()
 	BeginTrainingActivity(false);
 }
 
-void AFlickGameMode::SetLockerPreview(const int32 Category)
+void AFlickGameMode::SetLockerPreview(const int32 Category, const int32 TemporaryEffect)
 {
 	if (FrontendScreen != EFlickFrontendScreen::Profile) return;
 	if (Category != LockerPreviewCategory)
@@ -831,8 +831,10 @@ void AFlickGameMode::SetLockerPreview(const int32 Category)
 	if (bCategoryChanged || Pieces.IsEmpty() || !IsValid(Pieces[0]))
 	{
 		DestroyPieces();
+		const auto* Sessions = GetFlickSessionSubsystem();
 		const EFlickPieceArchetype Archetype = FlickCosmeticCatalog::IsPuckCategory(Category)
-			? FlickCosmeticCatalog::GetPuckArchetype(Category) : EFlickPieceArchetype::Standard;
+			? FlickCosmeticCatalog::GetPuckArchetype(Category)
+			: Sessions ? Sessions->GetShowcaseArchetype() : EFlickPieceArchetype::Standard;
 		const FFlickPieceArchetypeRules& Rules = FlickPieceArchetypeRules::Get(Archetype);
 		const float PreviewX = Category == FlickCosmeticCatalog::KnockoutCategory
 			? (ArenaActor ? ArenaActor->GetRadius() : ArenaRadius) - 400.0f : 0.0f;
@@ -855,8 +857,10 @@ void AFlickGameMode::SetLockerPreview(const int32 Category)
 	if (Pieces.IsValidIndex(0) && IsValid(Pieces[0]))
 	{
 		const TArray<int32> Skins = FlickCosmeticCatalog::LoadPuckSkins();
-		const TArray<int32> Effects = FlickCosmeticCatalog::LoadPuckEffects();
+		TArray<int32> Effects = FlickCosmeticCatalog::LoadPuckEffects();
 		const int32 SelectedEffectIndex = Category - FlickCosmeticCatalog::TrailCategory;
+		if (Effects.IsValidIndex(SelectedEffectIndex) && FlickCosmeticCatalog::GetItems(Category).IsValidIndex(TemporaryEffect))
+			Effects[SelectedEffectIndex] = TemporaryEffect;
 		const bool bEffectChanged = SelectedEffectIndex >= 0 && SelectedEffectIndex < 3
 			&& Pieces[0]->GetPuckEffect(SelectedEffectIndex) != Effects[SelectedEffectIndex];
 		Pieces[0]->SetPuckSkin(Skins[static_cast<int32>(Pieces[0]->GetArchetype())]);
@@ -922,12 +926,17 @@ void AFlickGameMode::UpdateLockerPreview(const float DeltaSeconds)
 		const int32 Cycle = FMath::FloorToInt(LockerPreviewElapsed / 2.7f);
 		if (LockerPreviewCycle != Cycle)
 		{
+			const EFlickPieceArchetype Archetype = Preview->GetArchetype();
+			const int32 Finish = Preview->GetPuckSkin();
+			const TArray<int32> Effects = { Preview->GetPuckEffect(0), Preview->GetPuckEffect(1), Preview->GetPuckEffect(2) };
 			Preview->Destroy();
 			Pieces.Empty();
 			Preview = SpawnPiece(EFlickTeam::Player1, 1,
-				FVector(TableRadius - 400.0f, 0.0f, SurfaceZ), EFlickPieceArchetype::Standard);
+				FVector(TableRadius - 400.0f, 0.0f, SurfaceZ), Archetype);
 			LockerPreviewCycle = Cycle;
 			if (!Preview) return;
+			Preview->SetPuckSkin(Finish);
+			Preview->SetPuckEffects(Effects);
 			Preview->EnableTestArenaVisuals();
 			Preview->SetCosmeticPreview(true);
 			Preview->Launch(FVector::ForwardVector, 0.38f, MaxLaunchSpeed);

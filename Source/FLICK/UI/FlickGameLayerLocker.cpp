@@ -212,9 +212,10 @@ TSharedRef<SWidget> SFlickGameLayer::BuildLockerPage(const TSharedRef<SWidget>& 
 				+ SOverlay::Slot()[SNew(SFlickPreviewDrag).Tag(TEXT("LockerPreviewDrag")).OnRotate(FOnFloatValueChanged::CreateLambda(Rotate))
 					.OnZoom_Lambda([this](float Steps) { if (GameMode.IsValid()) GameMode->ZoomLockerPreview(Steps); })
 					.Visibility_Lambda([IsPuck]() { return IsPuck() ? EVisibility::Visible : EVisibility::Collapsed; })]
-				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
-				[SNew(SBox).WidthOverride(340).HeightOverride(300).Visibility_Lambda([this]() { return SelectedLockerCategory < FlickCosmeticCatalog::PuckCategoryStart ? EVisibility::Visible : EVisibility::Collapsed; })
-					[BuildProfileIdentityCard(false)]]
+				+ SOverlay::Slot().Padding(10,0,10,76)
+				[SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
+					.Visibility_Lambda([this]() { return SelectedLockerCategory < FlickCosmeticCatalog::PuckCategoryStart ? EVisibility::Visible : EVisibility::Collapsed; })
+					[SNew(SBox).WidthOverride(572).HeightOverride(212)[BuildProfileIdentityCard(false)]]]
 				+ SOverlay::Slot().VAlign(VAlign_Center).Padding(12,0,12,74)
 				[SAssignNew(LoadingPreviewButton,SButton).Tag(TEXT("LoadingScreenPreview"))
 					.ButtonStyle(&TransparentButtonStyle).ContentPadding(0).Cursor(EMouseCursor::Hand)
@@ -227,6 +228,15 @@ TSharedRef<SWidget> SFlickGameLayer::BuildLockerPage(const TSharedRef<SWidget>& 
 							[SNew(SBox).HeightOverride(292)[FlickLoadingScreen::Thumbnail(TAttribute<int32>::CreateLambda([this]() { return SelectedLoadingScreen; }))]]
 							+ SVerticalBox::Slot().AutoHeight().Padding(0,10,0,2).HAlign(HAlign_Center)
 							[SNew(STextBlock).Text(FText::FromString(TEXT("PREVIEW FULL SCREEN"))).Font(DisplayFont(13)).ColorAndOpacity(Cyan)]]]]
+				// Keep the equipped name readable over bright arena markings and effect bursts.
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0, 0, 0, 47)
+				[SNew(SBox).WidthOverride(364).HeightOverride(96)
+					.Visibility_Lambda([this]() { return SelectedLockerCategory < FlickCosmeticCatalog::PuckCategoryStart
+						|| FlickCosmeticCatalog::IsEffectCategory(SelectedLockerCategory)
+						? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+					[SNew(SFlickAngularBorder).HomeSurface(true).RefinedSurface(true)
+						.BackgroundColor(Panel.CopyWithNewOpacity(.82f)).AccentColor(FLinearColor::Transparent)
+						.DrawNeutralOutline(false).CutSize(9)]]
 				+ SOverlay::Slot().VAlign(VAlign_Bottom).Padding(0, 0, 0, 8)
 				[
 					SNew(SVerticalBox)
@@ -239,11 +249,16 @@ TSharedRef<SWidget> SFlickGameLayer::BuildLockerPage(const TSharedRef<SWidget>& 
 					[SNew(SBox).HeightOverride(36)
 					[SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Center).VAlign(VAlign_Center)
 					[SNew(STextBlock).Tag(TEXT("LockerPreviewName")).Text_Lambda([this]() {
-						return FText::FromString(FlickCosmeticCatalog::GetItems(SelectedLockerCategory)[GetSelectedCosmeticIndex(SelectedLockerCategory)]);
+						const int32 Item = PreviewEffect != INDEX_NONE && LastLockerPreviewCategory == SelectedLockerCategory
+							? PreviewEffect : GetSelectedCosmeticIndex(SelectedLockerCategory);
+						return FText::FromString(FlickCosmeticCatalog::GetItems(SelectedLockerCategory)[Item]);
 					}).Font(DisplayFont(22)).ColorAndOpacity(Paper).AutoWrapText(false).Justification(ETextJustify::Center)]]]
 					+ SVerticalBox::Slot().AutoHeight()
 					[SNew(SBox).HeightOverride(28).VAlign(VAlign_Top).Padding(0, 4, 0, 0)
-						[SNew(STextBlock).Text(FText::FromString(TEXT("EQUIPPED"))).Font(DisplayFont(10)).ColorAndOpacity(Brand).Justification(ETextJustify::Center)]]
+						[SNew(STextBlock).Text_Lambda([this]() {
+							return FText::FromString(PreviewEffect != INDEX_NONE && LastLockerPreviewCategory == SelectedLockerCategory
+								&& PreviewEffect != GetSelectedCosmeticIndex(SelectedLockerCategory) ? TEXT("PREVIEW  /  CLICK TO EQUIP") : TEXT("EQUIPPED"));
+						}).Font(DisplayFont(10)).ColorAndOpacity(Brand).Justification(ETextJustify::Center)]]
 					+ SVerticalBox::Slot().AutoHeight()
 					[SNew(SBox).HeightOverride(44).HAlign(HAlign_Center).VAlign(VAlign_Center)
 					[SNew(SOverlay)

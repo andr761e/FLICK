@@ -406,11 +406,31 @@ void UFlickGameInstance::Init()
 	ProfileStats = CombinePlaylistStats(CasualProfileStats, CompetitiveProfileStats);
 	TArray<FString> SavedRecentMatches;
 	GConfig->GetArray(FlickProfileSection, TEXT("EligibleRecentMatches"), SavedRecentMatches, GGameUserSettingsIni);
+	// Keep the stats format readable by older builds. Link optional portraits by
+	// completion time so missing or reordered entries cannot shift the pictures.
+	TArray<FString> Portraits;
+	GConfig->GetArray(FlickProfileSection, TEXT("RecentPuckPortraits"), Portraits, GGameUserSettingsIni);
 	for (const FString& SavedMatch : SavedRecentMatches)
 	{
 		FFlickProfileMatchRecord Record;
 		if (ParseProfileMatchRecord(SavedMatch, Record))
 		{
+			const FString Prefix = FString::Printf(TEXT("%lld|"), static_cast<long long>(Record.CompletedUnixTime));
+			for (const FString& Entry : Portraits)
+			{
+				if (!Entry.StartsWith(Prefix)) continue;
+				FString TypeText, SkinText;
+				int32 Type = INDEX_NONE, Skin = INDEX_NONE;
+				if (Entry.Mid(Prefix.Len()).Split(TEXT("|"), &TypeText, &SkinText)
+					&& LexTryParseString(Type, *TypeText) && LexTryParseString(Skin, *SkinText)
+					&& Type >= 0 && Type < FlickPieceArchetypeRules::ArchetypeCount
+					&& FlickCosmeticCatalog::GetItems(FlickCosmeticCatalog::PuckCategoryStart + Type).IsValidIndex(Skin))
+				{
+					Record.PortraitType = static_cast<EFlickPieceArchetype>(Type);
+					Record.PortraitSkin = Skin;
+				}
+				break;
+			}
 			RecentMatches.Add(Record);
 			if (RecentMatches.Num() >= MaxRecentProfileMatches)
 			{
@@ -758,7 +778,9 @@ void UFlickGameInstance::RecordCompletedMatch(
 	const EFlickMatchVariant Variant,
 	const int32 PlayersPerTeam,
 	const bool bRanked,
-	const bool bMatchmade)
+	const bool bMatchmade,
+	const EFlickPieceArchetype PortraitType,
+	const int32 PortraitSkin)
 {
 	if (!bMatchmade)
 	{
@@ -780,6 +802,8 @@ void UFlickGameInstance::RecordCompletedMatch(
 	Record.Knockouts = FMath::Max(0, Knockouts);
 	Record.DoubleKnockouts = FMath::Max(0, DoubleKnockouts);
 	Record.Shots = FMath::Max(0, Shots);
+	Record.PortraitType = PortraitType;
+	Record.PortraitSkin = PortraitSkin;
 	if (RecentMatches.Num() > MaxRecentProfileMatches)
 	{
 		RecentMatches.SetNum(MaxRecentProfileMatches);
@@ -793,10 +817,17 @@ void UFlickGameInstance::SaveProfileStats() const
 	SavePlaylistStats(FlickCompetitiveProfileSection, CompetitiveProfileStats);
 	TArray<FString> SavedRecentMatches;
 	SavedRecentMatches.Reserve(RecentMatches.Num());
+	TArray<FString> Portraits;
 	for (const FFlickProfileMatchRecord& Record : RecentMatches)
 	{
 		SavedRecentMatches.Add(SaveProfileMatchRecord(Record));
+		if (Record.PortraitSkin != INDEX_NONE)
+		{
+			Portraits.Add(FString::Printf(TEXT("%lld|%d|%d"), static_cast<long long>(Record.CompletedUnixTime),
+				static_cast<int32>(Record.PortraitType), Record.PortraitSkin));
+		}
 	}
+	GConfig->SetArray(FlickProfileSection, TEXT("RecentPuckPortraits"), Portraits, GGameUserSettingsIni);
 	GConfig->SetArray(FlickProfileSection, TEXT("EligibleRecentMatches"), SavedRecentMatches, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }

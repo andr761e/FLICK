@@ -416,7 +416,7 @@ TSharedRef<SWidget> SFlickGameLayer::BuildFormationPuck(const EFlickTeam Team, c
 						const float T = SlotIndex == RecentLineupSlot ? FMath::Clamp(float((FPlatformTime::Seconds()-LineupChangeTime)/.23),0.f,1.f) : 1.f;
 						return FSlateRenderTransform(FScale2D(1.f + .085f * FMath::Sin(PI*T)));
 					})
-					[SNew(SFlickPuckThumbnail).View(EFlickPuckThumbnailView::Locker).Zoom(1.25f).EdgeFade(FMargin(18))
+					[SNew(SFlickPuckThumbnail).View(EFlickPuckThumbnailView::Locker).Zoom(1.06f).EdgeFade(FMargin(12))
 						.Archetype_Lambda([this, SlotIndex]() { return GetDisplayedLoadoutPiece(SlotIndex); })
 						.Skin_Lambda([this, SlotIndex]() { return SelectedPuckSkins[static_cast<int32>(GetDisplayedLoadoutPiece(SlotIndex))]; })]]
 				+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(10, 8)
@@ -602,15 +602,14 @@ TSharedRef<SWidget> SFlickGameLayer::BuildClassPuckCard(const int32 PieceSlot)
 			.Padding(2.0f)
 			[
 				SNew(SOverlay)
-				// Match the locker's near-top-down product display, keeping each
-				// class symbol and equipped finish readable beside the native labels.
+				// Leave room for the wide Blocker and the taller Toppler.
 				+ SOverlay::Slot().HAlign(HAlign_Left)
 				[
 					SNew(SBox).WidthOverride(220.0f)
 					[
 						SNew(SFlickPuckThumbnail).View(EFlickPuckThumbnailView::Locker)
 							.Tag(FName(*FString::Printf(TEXT("ClassPuckPortrait%d"), PieceSlot)))
-							.CutSize(6).Zoom(1.1f).EdgeFade(FMargin(18,12,36,12))
+							.CutSize(6).EdgeFade(FMargin(16,12,20,12))
 							.Archetype_Lambda([this, PieceSlot]() { return GetSelectedClassPiece(PieceSlot); })
 							.Skin_Lambda([this, PieceSlot]()
 							{
@@ -964,7 +963,7 @@ TSharedRef<SWidget> SFlickGameLayer::BuildArchetypeChoice(const EFlickTeam Team,
 				SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth()
 				[SNew(SBox).WidthOverride(144)
-					[SNew(SFlickPuckThumbnail).Archetype(Archetype).View(EFlickPuckThumbnailView::Locker).CutSize(8.5f).EdgeFade(FMargin(12,8,24,8))
+					[SNew(SFlickPuckThumbnail).Archetype(Archetype).View(EFlickPuckThumbnailView::Presentation).CutSize(8.5f).EdgeFade(FMargin(12,8,24,8))
 						.Skin_Lambda([this, Archetype]() { return SelectedPuckSkins[static_cast<int32>(Archetype)]; })]]
 				+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(9, 8, 9, 8)
 				[

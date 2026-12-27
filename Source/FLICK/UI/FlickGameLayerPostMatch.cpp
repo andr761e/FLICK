@@ -5,6 +5,7 @@
 #include "Fonts/FontMeasure.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "UI/FlickRankResult.h"
+#include "UI/FlickMilestone.h"
 
 
 
@@ -99,11 +100,28 @@ TSharedRef<SWidget> SFlickGameLayer::BuildPostMatchOverlay()
   return State && State->bRankedMatch && (!Ranking || !Ranking->HasRatingUpdateForMatch(State->MatchId)) ? EVisibility::Visible : EVisibility::Collapsed;
  })[Text(FText::FromString(TEXT("COMPETITIVE RESULT SYNCING...")), 11, Brand)]];
  const auto Career=[this]() { return PlayerController.IsValid()?PlayerController->GetGameInstance()->GetSubsystem<UFlickProgressionSubsystem>():nullptr; };
+ const auto Stage=SNew(SFlickMilestone).Result_Lambda([this,Career]()
+ {
+  SFlickMilestone::FResult R;
+  if (const auto* State=GetScoreboardGameState())
+  {
+   R.Match=State->MatchId;
+   R.Time=State->GetServerWorldTimeSeconds();
+   const auto* Ranking=GetRankingSubsystem();
+   if(State->bRankedMatch && Ranking && Ranking->HasRatingUpdateForMatch(R.Match)) R.Rating=Ranking->GetLastRatingUpdate();
+   if(auto* S=Career(); S && !R.Match.IsEmpty() && S->GetLastAward().Id==R.Match)
+   {
+    R.StartXP=S->GetAwardStartXP();
+    R.Award=S->GetLastAward().XP();
+   }
+  }
+  return R;
+ });
  Menu->AddSlot().AutoHeight().Padding(0,6,0,14)
  [SNew(SVerticalBox).Visibility_Lambda([this,Career]() { const auto* State=GetScoreboardGameState(); return Career() && State && (State->MatchId.IsEmpty() || Career()->GetLastAward().Id==State->MatchId) && Career()->GetLastAward().XP()>0 ? EVisibility::Visible:EVisibility::Collapsed; })
   + SVerticalBox::Slot().AutoHeight()[Text(TAttribute<FText>::CreateLambda([Career]() { const auto E=Career()?Career()->GetLastAward():FFlickCareerEvent();
    return FText::FromString(FString::Printf(TEXT("ACCOUNT XP  +%d\nFINISH +%d  /  TIME +%d\nWIN +%d  /  STYLE +%d\nCHALLENGES +%d"),E.XP(),E.CompletionXP,E.TimeXP,E.WinXP,E.StyleXP,E.BonusXP)); }),10,Paper)]
-  + SVerticalBox::Slot().AutoHeight().Padding(0,8)[FlickCareerUI::Progress(Career(),true,TAttribute<double>::CreateLambda([Presentation]() { const auto* P=Presentation();return P?double(P->GetElapsed()-UFlickPostMatchPresentationComponent::ShowcaseSeconds-UFlickPostMatchPresentationComponent::PullbackSeconds):0.; }))]];
+  + SVerticalBox::Slot().AutoHeight().Padding(0,8)[FlickCareerUI::Progress(Career(),true,TAttribute<double>::CreateLambda([Stage]() { return Stage->XPAge(); }))]];
  Menu->AddSlot().AutoHeight().Padding(0,0,0,5)[Text(FText::FromString(TEXT("REPLAY NAME")),10,Muted)];
  Menu->AddSlot().AutoHeight().Padding(0,0,0,8)
  [SNew(SEditableTextBox).Font(UiFont(12)).HintText(FText::FromString(TEXT("Name this match...")))
@@ -290,7 +308,13 @@ TSharedRef<SWidget> SFlickGameLayer::BuildPostMatchOverlay()
      + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 30, 0)
      [SNew(SBox).WidthOverride(300)
       [SNew(SFlickAngularBorder).HomeSurface(true).RefinedSurface(true).BackgroundColor(Ink.CopyWithNewOpacity(.94f)).AccentColor(Cyan).UseAccentForOutline(true).CutSize(18).Padding(20)[Menu]]]
-     + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[BuildScoreboardOverlay(true)]
+     + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+     [SNew(SOverlay)
+      + SOverlay::Slot().VAlign(VAlign_Center)
+      [SNew(SBorder).BorderImage(FAppStyle::GetBrush("NoBrush")).Padding(0)
+       .ColorAndOpacity_Lambda([Stage](){ return FLinearColor(1,1,1,1-Stage->Opacity()); })[BuildScoreboardOverlay(true)]]
+      + SOverlay::Slot().VAlign(VAlign_Center)[SNew(SBox).WidthOverride(900).HeightOverride(612).VAlign(VAlign_Center)[SNew(SBox).HeightOverride(540)[Stage]]]
+     ]
     ]
    ]
   ]

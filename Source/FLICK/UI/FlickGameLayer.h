@@ -102,6 +102,7 @@ private:
 	TSharedRef<SWidget> BuildProfile();
 	TSharedRef<SWidget> BuildProfileOverview();
 	TSharedRef<SWidget> BuildProfileIdentityCard(bool bExpanded);
+	TSharedRef<SWidget> BuildIdentityAvatar(float Size, int32 BorderIndex = INDEX_NONE);
 	TSharedRef<SWidget> BuildLockerPage(const TSharedRef<SWidget>& Categories, const TSharedRef<SWidget>& Contents);
 	TSharedRef<SWidget> BuildLockerCategory(int32 Category);
 	TSharedRef<SWidget> BuildLockerShowcaseCard(int32 Category, int32 Index);
@@ -376,6 +377,10 @@ private:
 	TArray<int32> SelectedPuckEffects;
 	int32 GetSelectedCosmeticIndex(int32 Category) const;
 	int32 LastLockerPreviewCategory = INDEX_NONE;
+	int32 HoverEffectCategory = INDEX_NONE;
+	int32 HoverEffect = INDEX_NONE;
+	int32 PreviewEffect = INDEX_NONE;
+	float EffectHoverSeconds = 0.f;
 	EFlickSettingsTab SelectedSettingsTab = EFlickSettingsTab::GameFeel;
 	bool bLightingPreview = false;
 	float SmoothedFrameSeconds = 1.0f / 60.0f;

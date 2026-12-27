@@ -46,6 +46,8 @@ def summarize(path, frame_count, sample_count):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--label", required=True)
+    parser.add_argument("--effect-stress", action="store_true",
+                        help="Trigger three arrivals and three knockouts every two seconds")
     parser.add_argument("--modes", nargs="+", choices=("BOB", "1v1", "2v2", "3v3"),
                         default=["BOB", "1v1", "2v2", "3v3"])
     parser.add_argument("--engine-root", default=os.environ.get(
@@ -98,6 +100,8 @@ def main():
                    "-csvCaptureFrames=1500", "-csvGpuStats", "-ExitAfterCsvProfiling",
                    "-csvCompression=0", "-csvExecCmds=" + ",".join(f"300:{c}" for c in commands),
                    f"-UserDir={profile.as_posix()}/", f"-abslog={(profile / 'run.log').as_posix()}"]
+        if args.effect_stress:
+            command.append("-FlickEffectStress")
         print(f"Benchmarking {mode}...", flush=True)
         subprocess.run(command, cwd=root, check=True, timeout=240,
                        creationflags=subprocess.CREATE_NO_WINDOW)

@@ -3,6 +3,7 @@
 #include "Core/FlickKnockoutStyle.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Feedback/FlickWave.h"
 #include "ProceduralMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -169,6 +170,21 @@ void AFlickWorldFeedback::UpdateKnockoutEffect()
 	for (UMaterialInstanceDynamic* Material : KnockoutMaterials)
 		Material->SetScalarParameterValue(TEXT("EffectAge"),Age);
 	FKnockoutBatch Rings, Ribbons, Motes, Details;
+	using FlickWave::EField;
+	const bool bSpiral = Pattern == EPattern::Vortex || Pattern == EPattern::Galaxy ||
+		Pattern == EPattern::Spirit || Pattern == EPattern::Arcane;
+	const bool bCloud = Pattern == EPattern::Fire || Pattern == EPattern::Smoke || Pattern == EPattern::Toxic;
+	const float Phase = FMath::Min(1.f, Alpha * 1.65f);
+	const float Collapse = FMath::SmoothStep(0.f,.46f,Age);
+	const float Release = FMath::SmoothStep(.46f,.92f,Age);
+	const float WaveTime = Pattern == EPattern::Vortex ? 1.f-Collapse+Release : Phase;
+	KnockoutMaterials[0]->SetScalarParameterValue(TEXT("MaskShape"), -WaveTime);
+	if (Phase < 1.f)
+	{
+		const float Energy = (1.f - FMath::SmoothStep(.48f,1.f,Phase)) * (bCloud ? .38f : .52f);
+		FlickWave::Append(Rings, bCloud ? EField::Plasma : bSpiral ? EField::Spiral : EField::Pressure,
+			R, Color(.18f + .5f * Phase, Energy));
+	}
 	// A brief anamorphic glint gives the opening impact a crisp focal point.
 	// It is geometry, not a light or a whole-screen exposure flash.
 	if (Pattern != EPattern::Smoke)
@@ -188,17 +204,16 @@ void AFlickWorldFeedback::UpdateKnockoutEffect()
 	// Staged travelling waves, not a persistent spawn seal or an opaque sphere.
 	for (int32 I = 0; I < 3; ++I)
 	{
-		const float Local = FMath::Max(0.f,Age-I*.085f);
+		const float Local = FMath::Max(0.f,Age-I*(Pattern==EPattern::Shock ? .135f : .07f));
 		const float Travel = 1-FMath::Exp(-Local*5);
 		float Radius = 10+R*Travel*(.75f+.12f*I);
 		if (Pattern == EPattern::Vortex)
 		{
-			const float Collapse = FMath::Lerp(R,8.f,FMath::SmoothStep(0.f,.45f,Age));
-			const float Release = 8+R*(1-FMath::Exp(-FMath::Max(0.f,Age-.45f)*5));
-			Radius = FMath::Lerp(Collapse,Release,FMath::SmoothStep(.45f,.65f,Age));
+			Radius = 8+R*(1-Collapse+Release)*(.78f+.11f*I);
 		}
 		const bool bPressure = Pattern == EPattern::Shock || Pattern == EPattern::Arcane;
-		const float Opacity = FMath::Exp(-Local*2.3f)*(Local > 0 ? (bPressure ? .65f : .4f) : 0);
+		const float Opacity = FMath::Exp(-Local*2.3f)*FMath::SmoothStep(0.f,.035f,Local)*(bPressure ? .88f : .5f)
+			+ (Pattern==EPattern::Vortex ? .5f*Release*(1-Release) : 0.f);
 		Rings.Ring(Radius,I == 0 ? (bPressure ? 5 : 3) : 1.4f,I*2,Age*(I%2 ? -1 : 1),Color(I/2.f,Opacity),
 			Pattern == EPattern::Arcane ? PI*1.75f : 2*PI);
 		if (I == 0) Rings.Ring(Radius,11.f,1,0,Color(.25f,Opacity*.22f));
@@ -209,7 +224,8 @@ void AFlickWorldFeedback::UpdateKnockoutEffect()
 	{
 		const FVector X = Right, Y = (Up*.8f+FVector::UpVector*.2f).GetSafeNormal();
 		const FVector Centre(0,0,Pattern == EPattern::Galaxy ? H*.55f : 20);
-		const float Collapse = Pattern == EPattern::Vortex ? 1-FMath::SmoothStep(.05f,.5f,Age)*.9f : Burst;
+		const float Extent = Pattern == EPattern::Vortex ? 1-.95f*Collapse+.74f*Release : Burst;
+		const float Spin = Pattern == EPattern::Vortex ? 4.3f*Collapse-2.7f*Release : Age*2.8f;
 		if (Pattern == EPattern::Galaxy)
 		{
 			// A star core and soft nebula sit underneath the finer spiral arms.
@@ -226,9 +242,9 @@ void AFlickWorldFeedback::UpdateKnockoutEffect()
 			const int32 Start = Ribbons.Vertices.Num();
 			for (int32 I = 0; I <= 40; ++I)
 			{
-				const float T = I/40.f, A = T*7+Arm*PI/2-Age*2.8f;
+				const float T = I/40.f, A = T*(7-2*Alpha)+Arm*PI/2-Spin;
 				const FVector D = X*FMath::Cos(A)+Y*FMath::Sin(A);
-				Ribbons.Pair(Centre+D*(8+T*R*Collapse),D,2+T*(Pattern == EPattern::Galaxy ? 5 : 9),
+				Ribbons.Pair(Centre+D*(8+T*R*Extent),D,(2+T*(Pattern == EPattern::Galaxy ? 5 : 9))*(.36f+.64f*Extent),
 					Color(Pattern == EPattern::Galaxy ? T*.6f : T,.65f*FMath::Sin(T*PI)),T);
 			}
 			Ribbons.Join(Start,41);
@@ -244,7 +260,8 @@ void AFlickWorldFeedback::UpdateKnockoutEffect()
 	}
 	if (Pattern == EPattern::Lightning)
 	{
-		const float Frame = FMath::FloorToFloat(Age*14+.001f);
+		const float Frame = FMath::FloorToFloat(Age*12+.001f);
+		const float Morph = FMath::SmoothStep(.3f,1.f,Age*12-Frame);
 		const float Flicker = .65f+.35f*FMath::Square(FMath::Sin(Age*27));
 		for (int32 Bolt = 0; Bolt < 8; ++Bolt)
 		{
@@ -256,9 +273,10 @@ void AFlickWorldFeedback::UpdateKnockoutEffect()
 				const int32 Start = Ribbons.Vertices.Num();
 				for (int32 I = 0; I <= 16; ++I)
 				{
-					const float T = I/16.f, Jitter = (Seed(I+Bolt*17+Frame*31)*2-1)*19*FMath::Sin(T*PI);
+					const float Key = I+Bolt*17+Frame*31;
+					const float T = I/16.f, Jitter = (FMath::Lerp(Seed(Key),Seed(Key+31),Morph)*2-1)*19*FMath::Sin(T*PI)*Burst;
 					const FVector P = D*(T*R*Burst)+Side*Jitter+FVector(0,0,FMath::Sin(T*PI)*H*.6f);
-					Ribbons.Pair(P,Right,Core ? .7f : 4,Color(Core ? .85f : .15f,Flicker*(Core ? .9f : .25f)),T);
+					Ribbons.Pair(P,FlickCosmeticGeometry::FacingSide(D,Right,Up),Core ? 1.f : 4,Color(Core ? .85f : .15f,Flicker*(Core ? .9f : .25f)),T);
 				}
 				Ribbons.Join(Start,17);
 			}
@@ -277,28 +295,53 @@ void AFlickWorldFeedback::UpdateKnockoutEffect()
 	{
 		for (int32 Strand = 0; Strand < 10; ++Strand)
 		{
+			// Each jet has a moving head and receding tail. Vary launch times
+			// and flight times to avoid freezing into a symmetric crown.
+			const float S = Seed(Strand+5);
+			const float Flight = FMath::Clamp((Alpha-.09f*S)/(.6f+.28f*S),0.f,1.f);
+			const float Head = FMath::Min(1.f,Flight*1.65f);
+			const float Tail = FMath::SmoothStep(.15f,1.f,Flight);
+			const float Energy = FMath::SmoothStep(0.f,.13f,Flight)*(1-FMath::SmoothStep(.54f,1.f,Flight));
+			const bool bWater = Pattern == EPattern::Water;
 			const int32 Start = Ribbons.Vertices.Num();
 			for (int32 I = 0; I <= 24; ++I)
 			{
-				const float T = I/24.f, A = Strand*2*PI/10 + (bOrganic ? T*4-Age*1.5f : .2f*FMath::Sin(T*9));
+				const float T = I/24.f, U = FMath::Lerp(Tail,Head,T);
+				const float A = Strand*2.39996f + (bOrganic ? U*4-Age*1.5f : .24f*FMath::Sin(U*6+Strand));
 				const FVector D(FMath::Cos(A),FMath::Sin(A),0);
-				const float Radius = bOrganic ? R*(.4f+.2f*FMath::Sin(T*9+Age*3)) : R*T*Burst;
-				const float Z = bOrganic ? T*H*Burst : FMath::Sin(T*PI)*H*Burst*(.65f+.3f*Seed(Strand));
+				float Radius = R*U*(.56f+.44f*S);
+				float Z = H*4*U*(1-U)*(.48f+.46f*S);
+				if (bOrganic)
+				{
+					Radius = R*(.17f+.32f*U+.15f*FMath::Sin(U*8+Age*3))*Burst;
+					Z = U*H*(.55f+.45f*S);
+				}
+				else if (!bWater)
+				{
+					Radius *= .8f+.17f*FMath::Sin(U*9+Age*6);
+					Z += U*U*H*.37f;
+				}
 				const FVector Side(-D.Y,D.X,0);
-				Ribbons.Pair(D*Radius+FVector(0,0,Z),Pattern == EPattern::Water ? Side : Right,
-					(bOrganic ? 11 : Pattern == EPattern::Water ? 15 : 6)*(1-T*.85f),
-					Color(T,FMath::Sin(T*PI)*(Pattern == EPattern::Water ? .5f : .65f)),T);
+				Ribbons.Pair(D*Radius+FVector(0,0,Z), bWater ? Side : Right,
+					(bOrganic ? 13 : bWater ? 16 : 9)*(1-T*.8f),
+					Color(1-T,FMath::Sin(T*PI)*Energy*(bWater ? .68f : .84f)),T);
 			}
 			Ribbons.Join(Start,25);
 		}
 		if (bOrganic || Pattern == EPattern::Fire)
 			for (int32 I = 0; I < 12; ++I)
 			{
-				const float S = Seed(I+5), A = I*2.39996f+Age*.7f;
-				const float Z = H*(.1f+.5f*S)*Burst, W = (16+S*18)*(.4f+.6f*Burst);
-				Details.Quad(FVector(FMath::Cos(A),FMath::Sin(A),0)*R*.4f*Burst+FVector(0,0,Z),
-					Right,Up,W,Pattern == EPattern::Fire ? W*1.7f : W,
-					Color(S,Pattern == EPattern::Smoke ? .45f : .65f));
+				const float S = Seed(I+5);
+				const float U = FMath::Clamp((Alpha-.17f*S)/(.63f+.2f*Seed(I)),0.f,1.f);
+				const float A = I*2.39996f+U*(bOrganic ? 1.7f : .64f);
+				const float Growth = 1-FMath::Square(1-U);
+				const float Z = H*(.08f+.26f*S+.54f*U)*FMath::SmoothStep(0.f,.32f,U);
+				const float W = (16+S*19)*(.35f+.8f*Growth);
+				const float Energy = FMath::SmoothStep(0.f,.14f,U)*(1-FMath::SmoothStep(.36f,1.f,U));
+				const FVector P = FVector(FMath::Cos(A),FMath::Sin(A),0)*R*(.19f+.32f*S)*Growth+FVector(0,0,Z);
+				const FVector Lean = (Up+Right*(.33f*FMath::Sin(A*3+U*6))).GetSafeNormal();
+				Details.Quad(P,Right,Lean,W,bOrganic ? W : W*(1.85f-.7f*U),
+					Color(bOrganic ? S : .8f*(1-U),Energy*(Pattern == EPattern::Smoke ? .55f : .76f)));
 			}
 	}
 	for (int32 I = 0; I < Look.Particles; ++I)
@@ -311,22 +354,35 @@ void AFlickWorldFeedback::UpdateKnockoutEffect()
 		// perfect spherical sine wave. Motion remains an analytic function of age.
 		float Z = H*(.65f+.7f*T)*Local*2.f - Local*Local*H*.95f;
 		if (Pattern == EPattern::Shock) Z *= .2f;
-		if (bOrganic || Pattern == EPattern::Hearts) Z = Local*H*.7f;
+		if (bOrganic || Pattern == EPattern::Hearts) Z = Local*H*(.38f+.25f*T);
+		if (Pattern == EPattern::Water || Pattern == EPattern::Ice || Pattern == EPattern::Fire)
+		{
+			const float Flight = FMath::Min(1.f,Local/(Look.Duration*(.51f+.38f*T)));
+			Z = H*(.32f+.68f*T)*4*Flight*(1-Flight);
+			if (Pattern==EPattern::Fire) Z += H*.38f*Flight;
+			if (Pattern==EPattern::Ice) Z += 13*Travel;
+		}
 		if (bVortex)
 		{
 			if (Pattern == EPattern::Vortex)
 			{
-				const float Collapse = R*(1-FMath::SmoothStep(0.f,.5f,Age)*.95f)*(.5f+.5f*S);
-				Distance = FMath::Lerp(Collapse,Distance,FMath::SmoothStep(.48f,.72f,Age));
+				Distance = R*(1-.95f*Collapse)*(.5f+.5f*S)+Distance*Release;
 			}
-			Z = 25+H*.5f*FMath::Sin(Age*2+T*PI);
+			Z = 18+H*(.32f+.28f*FMath::Sin(Age*2+T*PI))*(Pattern==EPattern::Vortex ? 1-Collapse+Release : 1.f);
 		}
-		FVector P = D*Distance+BiasDirection*Travel*22+FVector(0,0,Z);
+		float Rotation = 0.f, Flutter = 0.f;
+		if (bVortex) Rotation = Pattern == EPattern::Vortex ? 4.3f*Collapse-2.7f*Release : Age*(1+S);
+		if (bOrganic) Rotation = Local*(.35f+S);
+		if (Pattern==EPattern::Hearts || Pattern==EPattern::Confetti)
+			Flutter = 15*Travel*FMath::Sin(A+Local*(4+T*7));
+		const FVector Radial = D*FMath::Cos(Rotation)-Side*FMath::Sin(Rotation);
+		FVector P = Radial*Distance + Side*Flutter + BiasDirection*Travel*(bVortex ? 5 : 22) + FVector(0,0,Z);
 		if (Pattern == EPattern::Pixel) P = FVector(FMath::GridSnap(P.X,8.f),FMath::GridSnap(P.Y,8.f),FMath::GridSnap(P.Z,8.f));
 		const float Size = Pattern == EPattern::Hearts ? 5+S*6 : Pattern == EPattern::Pixel ? 2+S*5 : 1.2f+S*2.4f;
-		float Opacity = .8f*(1-FMath::SmoothStep(.4f+.25f*T,1.f,Alpha));
+		float Opacity = .92f*FMath::SmoothStep(0.f,.038f,Local)*(1-FMath::SmoothStep(.4f+.25f*T,1.f,Alpha));
 		if (Pattern == EPattern::Pixel) Opacity *= .55f+.45f*FMath::Square(FMath::Sin(Age*13+I));
-		const float Rotate = Age*(I%2 ? -3 : 3)+A;
+		const float Rotate = Pattern==EPattern::Hearts ? .34f*FMath::Sin(A+Age*5)
+			: Pattern==EPattern::Pixel ? 0.f : Local*(I%2 ? -1 : 1)*(2.6f+S*4)+A;
 		const FVector SpinRight = Right*FMath::Cos(Rotate)+Up*FMath::Sin(Rotate);
 		const FVector SpinUp = Up*FMath::Cos(Rotate)-Right*FMath::Sin(Rotate);
 		Motes.Quad(P,SpinRight,SpinUp,Size,Size,Color(I/float(Look.Particles),Opacity));
@@ -353,9 +409,11 @@ void AFlickWorldFeedback::UpdateKnockoutEffect()
 				+FVector::CrossProduct(Right,Up)*FMath::Sin(Rotate*.7f);
 			Details.Quad(P,SpinRight,TiltUp,2+S*2,4+T*4,Color(I/float(Look.Particles),Opacity));
 		}
-		if (Pattern == EPattern::Basic || Pattern == EPattern::Sparks || Pattern == EPattern::Gold || Pattern == EPattern::Shock || Pattern == EPattern::Prism)
+		if (Pattern == EPattern::Basic || Pattern == EPattern::Sparks || Pattern == EPattern::Gold || Pattern == EPattern::Shock || Pattern == EPattern::Prism || Pattern == EPattern::Fire)
 		{
-			const FVector Tail = D*(9+T*24)*Fade+Up*(Z*.12f);
+			const float Flight = Local/(Look.Duration*(.51f+.38f*T));
+			const float Rise = Pattern==EPattern::Fire ? (1-2*Flight)*19+4 : (1-Local)*Z*.22f;
+			const FVector Tail = (D*(12+T*32)*(1-.8f*Travel)+FVector(0,0,Rise))*Fade;
 			const FVector StreakSide = FlickCosmeticGeometry::FacingSide(Tail,Right,Up);
 			const int32 Start = Ribbons.Vertices.Num();
 			Ribbons.Pair(P-Tail,StreakSide,.7f,Color(T,0),0);

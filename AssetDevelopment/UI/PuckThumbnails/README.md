@@ -1,32 +1,23 @@
-# Puck thumbnails // real model renders
+# Afterburn puck portraits
 
-54 transparent UI-only PNGs: nine archetypes, six existing finishes each. These are offline
-Blender studio renders of the optimized `Pucks/ClassicBlue/exports/*.fbx` geometry. No FBX,
-gameplay material, collision, or skin preference is written by the renderer.
+Nine archetypes share the same camera and light rig across Classic Blue, Classic Orange, Emerald, Amethyst, Crimson, Amber, Retro Arcade and Midnight Ops (finish indices 0 through 7). The first six finishes use ClassicBlue geometry. Each view has 72 PNGs and a source FBX hash manifest.
 
-Finish indices match the game: 0 Classic Blue, 1 Classic Orange, 2 Emerald, 3 Amethyst,
-4 Crimson, 5 Amber. Variant palettes are read from the existing puck set JSON files.
+| Location | Resolution | Use |
+| --- | --- | --- |
+| Root | 512 x 384 | Transparent thumbnails, including match history |
+| Locker | 768 x 768 | Reflective square crop for inventory and formation slots |
+| Hero | 1024 x 768 | Wide reflective stage for the lineup inspector |
+| Presentation | 1024 x 768 | Same stage for the lineup choices |
+| ProfileCutout | 1024 x 768 | Transparent overlay for the identity card |
 
-Rebuild from the project root (Blender 5.2 tested):
+## Rebuilding from the project root
 
-```powershell
-& 'C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe' --background --python Tools/Render-FlickPuckThumbnails.py
-```
-
-Optional `-- --only Heavy --skin 3` renders a single thumbnail. `renders.json` records the
-source FBX SHA256 for each render; the renderer checks that each source hash is unchanged.
-The manifest describes the most recent invocation, so use the full command for a full manifest.
-
-Import after rendering with Unreal Editor Python:
+The Blender pass requires the local Afterburn production helpers in `Deliverables/Afterburn-Cinematic/Production` (stage.py and surface.py). Blender 5.3 renders a floor master and a transparent master per combination. The masters are cached under `Saved/AfterburnPortraits/{Hero,ProfileCutout}`. Move the relevant pair out of the cache before rerendering a changed mesh or finish. Move both cache folders before rebuilding the whole set.
 
 ```powershell
-& 'C:/Program Files/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor-Cmd.exe' FLICK.uproject -run=pythonscript -script=Tools/Import-FlickPuckThumbnails.py -unattended -nop4 -nullrhi -nosound
+& 'C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe' -b --factory-startup --python-exit-code 1 -P Tools/Render-FlickAfterburnPortraits.py
+& ./Tools/Prepare-FlickAfterburnPortraits.ps1
+& 'C:/Program Files/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor-Cmd.exe' "$pwd/FLICK.uproject" -run=pythonscript "-script=$pwd/Tools/Import-FlickPuckThumbnails.py" -FlickAfterburnPortraits -unattended -nop4 -nullrhi -nosound
 ```
 
-Output: `/Game/UI/PuckThumbnails/T_Puck_{Archetype}_{Finish}`. BC7, sRGB, mips, streamable,
-512 maximum platform size. The existing `/Game/UI` cook directory includes these assets.
-`FLICK.UI.PuckThumbnails` verifies all 54 imports and their size/compression settings.
-
-These small images are not used to replace the actual arena/locker scene. Relative archetype
-dimensions and their native emblem geometry are preserved; the shared widget letterboxes the
-4:3 image. Total source PNG size is approximately 8.1 MiB, not a per-frame rendering cost.
+Preparation checks master size and alpha before writing any source texture. Unreal imports streamable sRGB BC7 UI textures with mipmaps at the existing asset paths. No runtime scene capture is required.

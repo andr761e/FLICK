@@ -7,6 +7,7 @@
 #include "Game/FlickReplaySubsystem.h"
 #include "Misc/Paths.h"
 #include "Misc/App.h"
+#include "Feedback/FlickWorldFeedback.h"
 
 using namespace FlickGameModePrivate;
 
@@ -302,7 +303,7 @@ void AFlickGameMode::BeginPlay()
 			// Exercise the accepted-result UI only in an isolated capture profile.
 			// Ordinary preview launches must never overwrite the developer's MMR.
 			FString CaptureUserDir;
-			if (State->bRankedMatch && FParse::Param(FCommandLine::Get(), TEXT("FlickCaptureFrame"))
+			if ((State->bRankedMatch || FParse::Param(FCommandLine::Get(), TEXT("FlickLevelPreview"))) && FParse::Param(FCommandLine::Get(), TEXT("FlickCaptureFrame"))
 				&& FParse::Value(FCommandLine::Get(), TEXT("UserDir="), CaptureUserDir)
 				&& FPaths::IsUnderDirectory(FPaths::ConvertRelativePathToFull(CaptureUserDir),
 					FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Saved/UICaptures"))))
@@ -318,7 +319,7 @@ void AFlickGameMode::BeginPlay()
 					Update.NewRating = bDown ? 1488 : 1504;
 					Update.MatchesPlayed = 21;
 					Update.bAccepted = true;
-					Ranking->ApplyTrustedUpdate(Update);
+					if (State->bRankedMatch) Ranking->ApplyTrustedUpdate(Update);
 					// Local-only sample identities for the scoreboard recording. Never live data.
 					for (EFlickTeam Team : {EFlickTeam::Player1, EFlickTeam::Player2})
 					for (int32 Slot = 0; Slot < State->PlayersPerTeam; ++Slot)
@@ -335,7 +336,7 @@ void AFlickGameMode::BeginPlay()
 							State->PlayerArray.AddUnique(Sample);
 						}
 						if (Team == EFlickTeam::Player1 && Slot == 0) Sample->SetPlayerName(TEXT("LOCAL PLAYER"));
-						Sample->SetRankedIdentity(true, Team == EFlickTeam::Player1 && Slot == 0 ? Update.NewRating : 1440 + Slot * 70, 21);
+						if (State->bRankedMatch) Sample->SetRankedIdentity(true, Team == EFlickTeam::Player1 && Slot == 0 ? Update.NewRating : 1440 + Slot * 70, 21);
 					}
 				}
 			}
@@ -1714,6 +1715,19 @@ void AFlickGameMode::Tick(const float DeltaSeconds)
 	// arrivals, rendering and other ticks; suppress only automated shot input.
 #if !UE_BUILD_SHIPPING
 	static const bool bPerformancePreview = FParse::Param(FCommandLine::Get(), TEXT("FlickPerformancePreview"));
+	// Optional repeatable GPU load on the settled benchmark board. No shots or eliminations.
+	static const bool bPreviewFX = bPerformancePreview && FParse::Param(FCommandLine::Get(), TEXT("FlickEffectStress"));
+	if (bPreviewFX && FrontendScreen == EFlickFrontendScreen::Playing && GetNetMode() == NM_Standalone
+		&& FMath::Fmod(GetWorld()->GetTimeSeconds(), 2.f) < DeltaSeconds)
+	{
+		constexpr int32 Styles[] = {4, 5, 7, 3, 12, 6};
+		for (int32 I = 0; I < 6; ++I)
+		{
+			const FVector Center((I%3-1)*300, I<3 ? -145 : 145, ArenaSurfaceZ + 6.f);
+			SpawnWorldFeedback(Center, FLinearColor::White, I<3 ? EFlickFeedbackKind::Spawn :
+				EFlickFeedbackKind::Elimination, 1.f, FVector::ZeroVector, Styles[I]);
+		}
+	}
 #else
 	constexpr bool bPerformancePreview = false;
 #endif

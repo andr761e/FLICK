@@ -810,9 +810,15 @@ void SFlickGameLayer::Tick(
 		LoadingPreviewHost->SetVisibility(EVisibility::Collapsed);
 		LoadingPreviewHost->SetContent(SNullWidget::NullWidget);
 	}
-	if (GameMode.IsValid() && PreviewCategory != LastLockerPreviewCategory)
+	if (PreviewCategory != HoverEffectCategory || !FlickCosmeticCatalog::IsEffectCategory(PreviewCategory))
+		HoverEffect = INDEX_NONE;
+	EffectHoverSeconds = HoverEffect == INDEX_NONE ? 0.f : EffectHoverSeconds + InDeltaTime;
+	// Avoid relaunching the display puck while the cursor crosses a row.
+	const int32 NextEffect = EffectHoverSeconds >= .14f ? HoverEffect : INDEX_NONE;
+	if (GameMode.IsValid() && (PreviewCategory != LastLockerPreviewCategory || NextEffect != PreviewEffect))
 	{
-		GameMode->SetLockerPreview(PreviewCategory);
+		PreviewEffect = NextEffect;
+		GameMode->SetLockerPreview(PreviewCategory, PreviewEffect);
 		LastLockerPreviewCategory = PreviewCategory;
 	}
 	if (InDeltaTime > 0.0f)

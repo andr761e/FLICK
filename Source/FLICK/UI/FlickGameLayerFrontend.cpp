@@ -4,6 +4,7 @@
 #include "UI/FlickSavedReplays.h"
 #include "Misc/Paths.h"
 #include "UI/FlickCosmeticWidgets.h"
+#include "UI/FlickIdentityWidgets.h"
 #include "UI/FlickLockerStyle.h"
 #include "UI/FlickProfileStyle.h"
 #include "UI/FlickProfileWidgets.h"
@@ -40,13 +41,14 @@ namespace
 	const FSlateBrush* GetCosmeticImageBrush(const int32 Category, const int32 Index)
 	{
 		static const TCHAR* BannerFiles[] = {
+			TEXT("Arena.png"), TEXT("Glacier.png"),
 			TEXT("Blue ice.png"), TEXT("cold.png"), TEXT("Crystal.png"), TEXT("Fire red.png"),
 			TEXT("Red crystal.png"), TEXT("Robotic.png"), TEXT("rock.png"), TEXT("tundra.png"),
 			TEXT("CryoCircuit.png"), TEXT("SolarForge.png"), TEXT("PhaseRift.png")};
 		static const TCHAR* BorderFiles[] = {
 			TEXT("gold.png"), TEXT("ice.png"), TEXT("purple crystal.png"), TEXT("robotic.png")};
-		const int32 AssetIndex = Index - 3; // The original three procedural styles retain their save indices.
 		const bool bBanner = Category == 0;
+		const int32 AssetIndex = Index - (bBanner ? 1 : 3); // Carbon uses the cooked profile artwork.
 		if (Category != 0 && Category != 2) return nullptr;
 		if (AssetIndex < 0 || AssetIndex >= (bBanner ? UE_ARRAY_COUNT(BannerFiles) : UE_ARRAY_COUNT(BorderFiles))) return nullptr;
 		static TMap<FString, TSharedPtr<FSlateDynamicImageBrush>> Brushes;
@@ -56,7 +58,7 @@ namespace
 		if (!Brushes.Contains(Path))
 		{
 			Brushes.Add(Path, MakeShared<FSlateDynamicImageBrush>(FName(*Path),
-				bBanner ? FVector2D(2172.0f, 724.0f) : FVector2D(1254.0f, 1254.0f)));
+				!bBanner ? FVector2D(1254, 1254) : Index == 13 ? FVector2D(2170, 725) : FVector2D(2172, 724)));
 		}
 		return Brushes[Path].Get();
 	}
@@ -74,8 +76,9 @@ namespace
 
 	FSlateFontInfo GetBannerTagFont(const int32 Index, const int32 Size)
 	{
-		return Index % 3 == 0 ? DisplayFont(Size, true)
-			: Index % 3 == 1 ? DisplayFont(Size) : UiFont(Size, true);
+		FSlateFontInfo Font = DisplayFont(Size, Index == 0 || Index == 2 || Index == 4 || Index == 9 || Index == 15);
+		Font.LetterSpacing = 70;
+		return Font;
 	}
 
 	FLinearColor GetBannerBackground(const int32 Index)
@@ -84,11 +87,68 @@ namespace
 			: Index == 1 ? FLinearColor(0.045f, 0.065f, 0.04f, 0.97f)
 			: FLinearColor::FromSRGBColor(FColor(14, 23, 25, 247));
 	}
-	FLinearColor GetAvatarFrameColor(const int32 Index)
+	TSharedRef<SWidget> IdentityTag(TAttribute<int32> Item, int32 Size)
 	{
-		const int32 Collection = FlickCosmeticCatalog::GetCollection(2, Index);
-		return Collection != INDEX_NONE ? FlickCosmeticCatalog::GetCollectionColor(Collection)
-			: Index == 2 ? Brand : Index == 1 ? Cyan : Hairline;
+		return SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
+			.HAlign(HAlign_Left).VAlign(VAlign_Center)
+			[SNew(SHorizontalBox)
+			 + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0,0,Size*.55f,0)
+			 [SNew(SBox).WidthOverride(Size*1.65f).HeightOverride(Size*1.65f)
+			  [SNew(SFlickTagInsignia).Item(Item).Color_Lambda([Item]() { return GetBannerTagColor(Item.Get()); })]]
+			 + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			 [SNew(STextBlock).Text_Lambda([Item]() { return FText::FromString(FlickCosmeticCatalog::GetItems(1)[Item.Get()]); })
+			  .Font_Lambda([Item, Size]() { return GetBannerTagFont(Item.Get(),Size); })
+			  .ShadowOffset(FVector2D(0,1)).ShadowColorAndOpacity(FLinearColor::Black)
+			  .ColorAndOpacity_Lambda([Item]() { return GetBannerTagColor(Item.Get()); })]];
+	}
+
+	TSharedRef<SWidget> IdentityOverlay(TSharedRef<SWidget> Avatar, TAttribute<FText> Name,
+		TAttribute<int32> TagIndex, bool bLarge)
+	{
+		return SNew(SOverlay)
+			+ SOverlay::Slot().Padding(bLarge ? FMargin(0) : FMargin(7,4))[SNew(SFlickNameShade)]
+			+ SOverlay::Slot().Padding(bLarge ? FMargin(18,12,100,12) : FMargin(12,9))
+			[SNew(SHorizontalBox)
+			 + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0,0,bLarge ? 16 : 10,0)
+			 [Avatar]
+			 + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+			 [SNew(SVerticalBox)
+			  + SVerticalBox::Slot().AutoHeight()
+			  [SNew(STextBlock).Text(Name).ToolTipText(Name).Font(bLarge ? DisplayFont(26) : UiFont(15,true))
+			   .ColorAndOpacity(Paper).ShadowOffset(FVector2D(1,1))
+			   .ShadowColorAndOpacity(FLinearColor::Black).OverflowPolicy(ETextOverflowPolicy::Ellipsis)]
+			  + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0,bLarge ? 6 : 3,0,0)
+			  [SNew(SFlickAngularBorder).BackgroundColor(FLinearColor(.002f,.009f,.018f,.87f))
+			   .CutSize(4).Padding(FMargin(6,2)).DrawNeutralOutline(false).AccentColor(FLinearColor::Transparent)
+			   [IdentityTag(TagIndex,bLarge ? 15 : 10)]]]];
+	}
+
+	TSharedRef<SWidget> CarbonArt(TAttribute<int32> Item, float Cut)
+	{
+		return SNew(SFlickMenuArtwork).Artwork(EFlickMenuArtwork::ProfileIdentityBanner).CutSize(Cut)
+			.Visibility_Lambda([Item]() { return Item.Get()==0 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; });
+	}
+
+	// Explicit art bounds keep the brush's native size out of Slate's desired-size pass.
+	TSharedRef<SWidget> FullBanner(TAttribute<int32> Item, float Width)
+	{
+		return SNew(SBox).WidthOverride(Width).HeightOverride(Width/3.f)
+			[SNew(SScaleBox).Stretch(EStretch::ScaleToFit)
+			 [SNew(SBox).WidthOverride(Width).HeightOverride_Lambda([Item, Width]() -> FOptionalSize
+			  {
+				  const auto* Art = GetCosmeticImageBrush(0, Item.Get());
+				  return Art ? Width * Art->GetImageSize().Y / Art->GetImageSize().X : Width/3.f;
+			  })
+			  [SNew(SOverlay)
+			   + SOverlay::Slot()[SNew(SImage).Image_Lambda([Item]() { return GetCosmeticImageBrush(0,Item.Get()); })]
+			   + SOverlay::Slot()[CarbonArt(Item,0)]]]];
+	}
+
+	TSharedRef<SWidget> AvatarFrame(TAttribute<int32> Item)
+	{
+		return SNew(SOverlay).Visibility(EVisibility::HitTestInvisible)
+			+ SOverlay::Slot()[SNew(SImage).Image_Lambda([Item]() { return GetCosmeticImageBrush(2,Item.Get()); })]
+			+ SOverlay::Slot()[SNew(SFlickAvatarTrim).Item(Item)];
 	}
 }
 
@@ -294,56 +354,14 @@ TSharedRef<SWidget> SFlickGameLayer::BuildMainMenu()
 				.Premium(true)
 				.ImageBrush_Lambda([this]() { return GetCosmeticImageBrush(0, SelectedBannerStyle); })
 				.AccentColor_Lambda([this]() { return SelectedAvatarBorder == 1 ? Cyan : FlickMainMenuStyle::Lime; })
-				.CutSize(10.0f).BorderWidth(1.15f).Padding(FMargin(12.0f, 9.0f))
+				.CutSize(10.0f).BorderWidth(1.15f).Padding(0)
 				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Fill).Padding(0.0f, 0.0f, 13.0f, 0.0f)
-					[
-						SNew(SBox).WidthOverride(62.0f)
-						[
-						SNew(SOverlay)
-						+ SOverlay::Slot()
-						[
-						SNew(SFlickAngularBorder).HomeSurface(true)
-						.BackgroundColor(PanelRaised)
-						.AccentColor_Lambda([this]() { return GetAvatarFrameColor(SelectedAvatarBorder); })
-						.CutSize(8.0f).BorderWidth(1.4f).Padding(FMargin(3.0f))
-						[
-							SNew(SOverlay)
-							+ SOverlay::Slot()
-							[
-								SNew(SImage)
-								.Image_Lambda([this]() { UFlickSessionSubsystem* Sessions = GetDisplayedSessionSubsystem(); return Sessions ? Sessions->GetLocalAvatarBrush() : nullptr; })
-								.Visibility_Lambda([this]() { UFlickSessionSubsystem* Sessions = GetDisplayedSessionSubsystem(); return Sessions && Sessions->GetLocalAvatarBrush() ? EVisibility::Visible : EVisibility::Collapsed; })
-							]
-							+ SOverlay::Slot().Padding(9.0f, 6.0f)
-							[
-								SNew(SFlickStatusGlobe).Color(Cyan.CopyWithNewOpacity(0.94f))
-								.Visibility_Lambda([this]() { UFlickSessionSubsystem* Sessions = GetDisplayedSessionSubsystem(); return Sessions && Sessions->GetLocalAvatarBrush() ? EVisibility::Collapsed : EVisibility::Visible; })
-							]
-						]
-						]
-						+ SOverlay::Slot()
-						[
-							SNew(SImage).Image_Lambda([this]() { return GetCosmeticImageBrush(2, SelectedAvatarBorder); })
-						]
-						+ SOverlay::Slot()[SNew(SFlickCosmeticSwatch).Category(2).Item_Lambda([this]() { return SelectedAvatarBorder; }).Visibility(EVisibility::HitTestInvisible)]
-						]
-					]
-					+ SHorizontalBox::Slot().FillWidth(1.0f).VAlign(VAlign_Center)
-					[
-						SNew(SVerticalBox)
-						+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text_Lambda([this]() { const UFlickSessionSubsystem* Sessions = GetDisplayedSessionSubsystem(); return FText::FromString(Sessions ? Sessions->GetLocalDisplayName() : TEXT("LOCAL PLAYER")); }).Font(UiFont(15, true)).ColorAndOpacity(Paper).OverflowPolicy(ETextOverflowPolicy::Ellipsis)]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 3.0f, 0.0f, 0.0f)
-						[
-							SNew(STextBlock)
-							.Text_Lambda([this]() { return FText::FromString(FlickCosmeticCatalog::GetItems(1)[SelectedBannerTag]); })
-							.Font_Lambda([this]() { return GetBannerTagFont(SelectedBannerTag, 10); })
-							.ColorAndOpacity_Lambda([this]() { return GetBannerTagColor(SelectedBannerTag); })
-							.OverflowPolicy(ETextOverflowPolicy::Ellipsis)
-						]
-					]
-				]
+					SNew(SOverlay)
+					+ SOverlay::Slot()[CarbonArt(TAttribute<int32>::CreateLambda([this]() { return SelectedBannerStyle; }),10)]
+					+ SOverlay::Slot()[IdentityOverlay(BuildIdentityAvatar(62), TAttribute<FText>::CreateLambda([this]() {
+						const auto* Sessions = GetDisplayedSessionSubsystem();
+						return FText::FromString(Sessions ? Sessions->GetLocalDisplayName() : TEXT("LOCAL PLAYER"));
+					}), TAttribute<int32>::CreateLambda([this]() { return SelectedBannerTag; }), false)]]
 			]
 			]
             + SVerticalBox::Slot().AutoHeight().Padding(0,12,0,0)
@@ -510,14 +528,34 @@ TSharedRef<SWidget> SFlickGameLayer::BuildMainMenuFooter()
 		];
 }
 
+TSharedRef<SWidget> SFlickGameLayer::BuildIdentityAvatar(float Size, int32 BorderIndex)
+{
+	const auto Avatar = [this]() { auto* S = GetDisplayedSessionSubsystem(); return S ? S->GetLocalAvatarBrush() : nullptr; };
+	const auto Puck = [this]() { const auto* S = GetDisplayedSessionSubsystem();
+		return S ? S->GetShowcaseArchetype() : EFlickPieceArchetype::Standard; };
+	const auto Border = TAttribute<int32>::CreateLambda([this,BorderIndex]() {
+		return BorderIndex == INDEX_NONE ? SelectedAvatarBorder : BorderIndex;
+	});
+	return SNew(SBox).WidthOverride(Size).HeightOverride(Size)
+		[SNew(SOverlay)
+		 + SOverlay::Slot().Padding(Size*.07f)
+		 [SNew(SFlickPuckThumbnail).View(EFlickPuckThumbnailView::Locker).CutSize(Size*.05f)
+		  .Visibility_Lambda([Avatar]() { return Avatar() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+		  .Archetype_Lambda(Puck).Skin_Lambda([this,Puck]() { return SelectedPuckSkins[static_cast<int32>(Puck())]; })]
+		 + SOverlay::Slot().Padding(Size*.08f)[SNew(SImage).Image_Lambda(Avatar)]
+		 + SOverlay::Slot()[AvatarFrame(Border)]];
+}
+
 TSharedRef<SWidget> SFlickGameLayer::BuildProfileIdentityCard(const bool bExpanded)
 {
+	const auto Banner = TAttribute<int32>::CreateLambda([this]() { return SelectedBannerStyle; });
+	const auto TagIndex = TAttribute<int32>::CreateLambda([this]() { return SelectedBannerTag; });
+	const auto Name = [this]() { const auto* Sessions=GetDisplayedSessionSubsystem();
+		return FText::FromString(Sessions ? Sessions->GetLocalDisplayName() : TEXT("LOCAL PLAYER")); };
 	const auto Showcase = [this]() { const auto* Sessions = GetDisplayedSessionSubsystem();
 		return Sessions ? Sessions->GetShowcaseArchetype() : EFlickPieceArchetype::Standard; };
 	if (bExpanded)
 	{
-		const auto Name = [this]() { const auto* Sessions=GetDisplayedSessionSubsystem();
-			return FText::FromString(Sessions ? Sessions->GetLocalDisplayName() : TEXT("LOCAL PLAYER")); };
 		return SNew(SFlickAngularBorder).HomeSurface(true).Tag(TEXT("ProfileIdentityCard")).RefinedSurface(true)
 			.BackgroundColor(FlickProfileStyle::Surface).AccentColor(Cyan.CopyWithNewOpacity(.75f))
 			.UseAccentForOutline(true).CutSize(16).Padding(1.5f)
@@ -525,11 +563,14 @@ TSharedRef<SWidget> SFlickGameLayer::BuildProfileIdentityCard(const bool bExpand
 				+ SOverlay::Slot().VAlign(VAlign_Bottom)
 				[SNew(SBox).HeightOverride(304)
 					[SNew(SOverlay)
-						+ SOverlay::Slot()[SNew(SFlickMenuArtwork).Tag(TEXT("ProfileShowcaseStage")).Artwork(EFlickMenuArtwork::ProfileShowcaseFloor).CutSize(14.5f).EdgeFade(FMargin(0,54,0,0))]
-						+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(0,144,0,0)
-						[SNew(SBox).WidthOverride(270).HeightOverride(54)[SNew(FlickProfileWidgets::SContactShadow)]]
-						+ SOverlay::Slot()[SNew(SFlickPuckThumbnail).Tag(TEXT("ProfileShowcase")).View(EFlickPuckThumbnailView::ProfileCutout).CutSize(14.5f)
-							.Archetype_Lambda(Showcase).Skin_Lambda([this,Showcase]() { return SelectedPuckSkins[static_cast<int32>(Showcase())]; })]]]
+						+ SOverlay::Slot()[SNew(SFlickMenuArtwork).Tag(TEXT("ProfileShowcaseStage")).Artwork(EFlickMenuArtwork::ProfileShowcaseFloor).CutSize(14.5f).EdgeFade(FMargin(0,144,0,0))]
+						+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0,0,0,26)
+						[SNew(SBox).WidthOverride(224).HeightOverride(44)[SNew(FlickProfileWidgets::SContactShadow)]]
+						// Keep the full 4:3 cutout below the tag, even for the tall Toppler.
+						+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom)
+						[SNew(SBox).WidthOverride(316).HeightOverride(237)
+							[SNew(SFlickPuckThumbnail).Tag(TEXT("ProfileShowcase")).View(EFlickPuckThumbnailView::ProfileCutout).CutSize(14.5f)
+							.Archetype_Lambda(Showcase).Skin_Lambda([this,Showcase]() { return SelectedPuckSkins[static_cast<int32>(Showcase())]; })]]]]
 				+ SOverlay::Slot().Padding(22)
 				[SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()
@@ -538,64 +579,25 @@ TSharedRef<SWidget> SFlickGameLayer::BuildProfileIdentityCard(const bool bExpand
 							.BackgroundColor_Lambda([this]() { return GetBannerBackground(SelectedBannerStyle); })
 							.ImageBrush_Lambda([this]() { return GetCosmeticImageBrush(0,SelectedBannerStyle); }).AccentColor(Cyan.CopyWithNewOpacity(.6f))
 							[SNew(SOverlay)
-								+ SOverlay::Slot()[SNew(SFlickMenuArtwork).Artwork(EFlickMenuArtwork::ProfileIdentityBanner).CutSize(11)
-									.Visibility_Lambda([this]() { return SelectedBannerStyle==0 ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })]
+								+ SOverlay::Slot()[CarbonArt(Banner,11)]
 								+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(7)
-								[SNew(SBox).WidthOverride(116).HeightOverride(116)
-									[SNew(SOverlay)
-										+ SOverlay::Slot()[SNew(SFlickAngularBorder).HomeSurface(true).RefinedSurface(true).BackgroundColor(Panel).CutSize(11)
-											.AccentColor_Lambda([this]() { return GetAvatarFrameColor(SelectedAvatarBorder); }).Padding(5)
-											[SNew(SFlickPuckThumbnail).View(EFlickPuckThumbnailView::Locker).CutSize(7).Zoom(1.25f)
-												.Archetype_Lambda(Showcase).Skin_Lambda([this,Showcase]() { return SelectedPuckSkins[static_cast<int32>(Showcase())]; })]]
-										+ SOverlay::Slot().Padding(7)[SNew(SImage).Image_Lambda([this]() { auto* S=GetDisplayedSessionSubsystem(); return S ? S->GetLocalAvatarBrush() : nullptr; })]
-										+ SOverlay::Slot()[SNew(SImage).Image_Lambda([this]() { return GetCosmeticImageBrush(2,SelectedAvatarBorder); })]
-										+ SOverlay::Slot()[SNew(SFlickCosmeticSwatch).Category(2).Item_Lambda([this]() { return SelectedAvatarBorder; }).Visibility(EVisibility::HitTestInvisible)]]]]]]
+								[BuildIdentityAvatar(116)]]]]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0,14,0,6)
 					[SNew(SBox).HeightOverride(40).VAlign(VAlign_Center)
 						[SNew(STextBlock).Text_Lambda(Name).ToolTipText_Lambda(Name).Font(DisplayFont(29)).ColorAndOpacity(Paper)
+							.ShadowOffset(FVector2D(1,1)).ShadowColorAndOpacity(FLinearColor::Black)
 							.OverflowPolicy(ETextOverflowPolicy::Ellipsis)]]
 					+ SVerticalBox::Slot().AutoHeight()
-					[SNew(SHorizontalBox)
-						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0,0,8,0)
-						[SNew(SBox).WidthOverride(9).HeightOverride(9)[SNew(SFlickRoundPip).Color(Brand).Filled(true)]]
-						+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
-						[SNew(STextBlock).Text_Lambda([this]() { return FText::FromString(FlickCosmeticCatalog::GetItems(1)[SelectedBannerTag]); })
-							.Font_Lambda([this]() { return GetBannerTagFont(SelectedBannerTag,12); }).ColorAndOpacity_Lambda([this]() { return GetBannerTagColor(SelectedBannerTag); })]]
+					[IdentityTag(TagIndex,12)]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0,19,0,0)
 					[SNew(SBox).HeightOverride(1)[SNew(SBorder).BorderImage(WhiteBrush()).BorderBackgroundColor(Cyan.CopyWithNewOpacity(.24f))]]]];
 	}
-	const TSharedRef<SWidget> Identity = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(SBox).HeightOverride(112)
-			[
-				SNew(SFlickMainMenuPanel).HomeSurface(true).BackgroundColor_Lambda([this]() { return GetBannerBackground(SelectedBannerStyle); })
-				.ImageBrush_Lambda([this]() { return GetCosmeticImageBrush(0, SelectedBannerStyle); }).AccentColor(Cyan).CutSize(10).Padding(14)
-				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth()
-					[
-						SNew(SBox).WidthOverride(80).HeightOverride(80)
-						[
-							SNew(SOverlay)
-							+ SOverlay::Slot()[SNew(SFlickAngularBorder).HomeSurface(true).BackgroundColor(Panel).AccentColor_Lambda([this]() { return GetAvatarFrameColor(SelectedAvatarBorder); }).CutSize(12).Padding(10)
-								[SNew(SFlickStatusGlobe).Color(Cyan)]]
-							+ SOverlay::Slot().Padding(9)[SNew(SImage).Image_Lambda([this]() { auto* Sessions = GetDisplayedSessionSubsystem(); return Sessions ? Sessions->GetLocalAvatarBrush() : nullptr; })]
-							+ SOverlay::Slot()[SNew(SImage).Image_Lambda([this]() { return GetCosmeticImageBrush(2, SelectedAvatarBorder); })]
-							+ SOverlay::Slot()[SNew(SFlickCosmeticSwatch).Category(2).Item_Lambda([this]() { return SelectedAvatarBorder; }).Visibility(EVisibility::HitTestInvisible)]
-						]
-					]
-				]
-			]
-		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 18, 0, 6)
-		[SNew(STextBlock).Text_Lambda([this]() { const auto* Sessions = GetDisplayedSessionSubsystem(); return FText::FromString(Sessions ? Sessions->GetLocalDisplayName() : TEXT("LOCAL PLAYER")); })
-			.Font(DisplayFont(29)).ColorAndOpacity(Paper).OverflowPolicy(ETextOverflowPolicy::Ellipsis)]
-		+ SVerticalBox::Slot().AutoHeight()
-		[SNew(STextBlock).Text_Lambda([this]() { return FText::FromString(FlickCosmeticCatalog::GetItems(1)[SelectedBannerTag]); })
-			.Font_Lambda([this]() { return GetBannerTagFont(SelectedBannerTag, 12); }).ColorAndOpacity_Lambda([this]() { return GetBannerTagColor(SelectedBannerTag); }) ];
-	return SNew(SFlickAngularBorder).HomeSurface(true).RefinedSurface(true).BackgroundColor(Panel.CopyWithNewOpacity(.9f))
-		.AccentColor(Cyan).CutSize(16).Padding(22)[Identity];
+	// Keep the full illustration in frame and use the same foreground as Home.
+	return SNew(SFlickAngularBorder).BackgroundColor(FLinearColor(.003f,.013f,.024f,.96f))
+		.AccentColor(Cyan.CopyWithNewOpacity(.55f)).UseAccentForOutline(true).CutSize(14).Padding(16)
+		[SNew(SOverlay)
+		 + SOverlay::Slot()[FullBanner(Banner,540)]
+		 + SOverlay::Slot()[IdentityOverlay(BuildIdentityAvatar(112),TAttribute<FText>::CreateLambda(Name),TagIndex,true)]];
 }
 
 TSharedRef<SWidget> SFlickGameLayer::BuildProfile()
@@ -633,53 +635,37 @@ TSharedRef<SWidget> SFlickGameLayer::BuildProfile()
 					[BuildLockerShowcaseCard(Category, Index)];
 				continue;
 			}
-			const FLinearColor PreviewAccent = Category == 1 ? GetBannerTagColor(Index)
-				: Category == 2 ? GetAvatarFrameColor(Index)
-				: FlickCosmeticCatalog::GetCollection(Category, Index) != INDEX_NONE
-					? FlickCosmeticCatalog::GetCollectionColor(FlickCosmeticCatalog::GetCollection(Category, Index))
-				: Category == 0 ? (Index == 1 ? Orange : Index == 2 ? Cyan : Brand) : Brand;
 			const bool bWide = Category == 0 || Category == 1;
 			const int32 Columns = bWide ? 2 : 3;
-			const float CardWidth = bWide ? 220.0f : 140.0f;
+			const float CardWidth = bWide ? 246.f : Category == 2 ? 154.f : 140.f;
 			const float CardHeight = bWide ? 132.0f : Category == 2 ? 150.0f : 112.0f;
 			TSharedRef<SWidget> Preview = SNew(SBox);
 			if (Category == 0)
 			{
-				Preview = SNew(SBox).HeightOverride(72.0f)
-				[
-					SNew(SFlickMainMenuPanel).HomeSurface(true).BackgroundColor(GetBannerBackground(Index))
-					.ImageBrush(GetCosmeticImageBrush(0, Index))
-					.AccentColor(PreviewAccent).CutSize(10.0f).BorderWidth(1.5f).Padding(FMargin(15.0f, 10.0f))
-					[SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
-					[SNew(STextBlock).Text(FText::FromString(TEXT("FLICK  //  KNOCKOUT"))).Font(DisplayFont(17)).ColorAndOpacity(Paper)]]
-				];
+				Preview = FullBanner(Index,CardWidth);
 			}
 			else if (Category == 1)
 			{
-				Preview = SNew(SBox).HeightOverride(72.0f)
-				[
-					SNew(SFlickAngularBorder).HomeSurface(true).BackgroundColor(Panel).AccentColor(PreviewAccent)
-					.CutSize(8.0f).BorderWidth(1.0f).Padding(FMargin(12.0f, 11.0f))
-					[SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
-					[SNew(STextBlock).Text(FText::FromString(Names[Index]))
-					.Font(GetBannerTagFont(Index, 15)).ColorAndOpacity(PreviewAccent)
-					.OverflowPolicy(ETextOverflowPolicy::Clip)]]
-				];
+				const FLinearColor Accent = GetBannerTagColor(Index);
+				Preview = SNew(SBox).HeightOverride(94)
+					[SNew(SFlickAngularBorder).BackgroundColor(FLinearColor(.003f,.009f,.018f) + Accent*.026f)
+					 .AccentColor(Accent.CopyWithNewOpacity(.55f)).UseAccentForOutline(true).CutSize(8).Padding(10)
+					 [SNew(SVerticalBox)
+					  + SVerticalBox::Slot().FillHeight(1).VAlign(VAlign_Center)
+					  [SNew(SHorizontalBox)
+					   + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(18,0,12,0)
+					   [SNew(SBox).HeightOverride(1)[SNew(SBorder).BorderImage(WhiteBrush()).BorderBackgroundColor(Accent.CopyWithNewOpacity(.35f))]]
+					   + SHorizontalBox::Slot().AutoWidth()
+					   [SNew(SBox).WidthOverride(32).HeightOverride(32)[SNew(SFlickTagInsignia).Item(Index).Color(Accent)]]
+					   + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(12,0,18,0)
+					   [SNew(SBox).HeightOverride(1)[SNew(SBorder).BorderImage(WhiteBrush()).BorderBackgroundColor(Accent.CopyWithNewOpacity(.35f))]]]
+					  + SVerticalBox::Slot().AutoHeight().Padding(0,5,0,2)
+					  [SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly).HAlign(HAlign_Center)
+					   [SNew(STextBlock).Text(FText::FromString(Names[Index])).Font(GetBannerTagFont(Index,15)).ColorAndOpacity(Accent)]]]];
 			}
 			else if (Category == 2)
 			{
-				Preview = SNew(SBox).WidthOverride(94.0f).HeightOverride(94.0f)
-				[
-					SNew(SOverlay)
-					+ SOverlay::Slot()
-					[
-						SNew(SFlickAngularBorder).HomeSurface(true).BackgroundColor(PanelRaised).AccentColor(PreviewAccent)
-						.CutSize(13.0f).BorderWidth(3.0f).Padding(FMargin(9.0f))
-						[SNew(SFlickStatusGlobe).Color(Cyan)]
-					]
-					+ SOverlay::Slot()[SNew(SImage).Image(GetCosmeticImageBrush(2, Index))]
-					+ SOverlay::Slot()[SNew(SFlickCosmeticSwatch).Category(2).Item(Index).Visibility(EVisibility::HitTestInvisible)]
-				];
+				Preview = BuildIdentityAvatar(108,Index);
 			}
 			else
 			{
@@ -692,6 +678,15 @@ TSharedRef<SWidget> SFlickGameLayer::BuildProfile()
 				.ToolTipText(FText::FromString(FlickCosmeticCatalog::GetDescription(Category, Index)))
 				.ContentPadding(0.0f).Cursor(EMouseCursor::Hand)
 				.Tag(FName(*FString::Printf(TEXT("LockerItem%d_%d"), Category, Index)))
+				.OnHovered_Lambda([this, Category, Index]() {
+					if (!FlickCosmeticCatalog::IsEffectCategory(Category)) return;
+					HoverEffectCategory = Category;
+					HoverEffect = Index;
+					EffectHoverSeconds = 0.f;
+				})
+				.OnUnhovered_Lambda([this, Category, Index]() {
+					if (HoverEffectCategory == Category && HoverEffect == Index) HoverEffect = INDEX_NONE;
+				})
 				.OnClicked_Lambda([this, Category, Index]() { EquipLockerItem(Category, Index); return FReply::Handled(); });
 			const TWeakPtr<SButton> WeakButton = Button;
 			Button->SetContent(
@@ -703,12 +698,13 @@ TSharedRef<SWidget> SFlickGameLayer::BuildProfile()
 					return Selected == Index ? PanelRaised
 						: Pinned.IsValid() && (Pinned->IsHovered() || Pinned->HasKeyboardFocus()) ? PanelRaised : Panel;
 				})
-				.AccentColor_Lambda([this, Category, Index]()
+				.AccentColor_Lambda([this, Category, Index, WeakButton]()
 				{
-					const int32 Selected = GetSelectedCosmeticIndex(Category);
-					return Selected == Index ? Brand : Hairline;
+					if (GetSelectedCosmeticIndex(Category) == Index) return Brand;
+					const auto Pinned = WeakButton.Pin();
+					return Category <= 2 && Pinned && (Pinned->IsHovered() || Pinned->HasKeyboardFocus()) ? Cyan : Hairline;
 				})
-				.CutSize(8.0f).BorderWidth(1.0f).UseAccentForOutline(true).Padding(FMargin(10.0f, 8.0f))
+				.CutSize(8.0f).BorderWidth(Category <= 2 ? 1.65f : 1.f).UseAccentForOutline(true).Padding(FMargin(10.0f, 8.0f))
 				[
 					SNew(SBox).WidthOverride(CardWidth).HeightOverride(CardHeight)
 					[
@@ -717,13 +713,15 @@ TSharedRef<SWidget> SFlickGameLayer::BuildProfile()
 						[Preview]
 						+ SVerticalBox::Slot().AutoHeight()
 						[SNew(STextBlock).Text(FText::FromString(Names[Index])).Font(UiFont(11, true))
-							.ColorAndOpacity(Paper).AutoWrapText(true)]
+							.ColorAndOpacity(Paper).AutoWrapText(true).Visibility(Category == 1 ? EVisibility::Collapsed : EVisibility::Visible)]
 						+ SVerticalBox::Slot().AutoHeight()
 						[SNew(STextBlock).Text_Lambda([this, Category, Index]()
 						{
 							const int32 Selected = GetSelectedCosmeticIndex(Category);
 							return FText::FromString(Selected == Index ? TEXT("EQUIPPED") : TEXT("OWNED"));
-						}).Font(UiFont(8, true)).ColorAndOpacity(Brand)]
+						}).Font(UiFont(8, true)).ColorAndOpacity_Lambda([this,Category,Index]() {
+							return Category > 2 || GetSelectedCosmeticIndex(Category) == Index ? Brand : Muted;
+						})]
 					]
 				]);
 			Items->AddSlot(Index % Columns, Index / Columns)
